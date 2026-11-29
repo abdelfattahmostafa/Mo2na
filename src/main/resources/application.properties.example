@@ -12,6 +12,17 @@ spring.datasource.password=your_database_password
 # ==========================================
 application.security.jwt.secret-key=YOUR_256_BIT_BASE64_SECRET_KEY
 application.security.jwt.expiration=86400000
+application.security.jwt.refresh-expiration=2592000000
+application.security.jwt.refresh-rotation=true
+
+# ==========================================
+# Bootstrap First Owner Account
+# ==========================================
+app.bootstrap.owner.username=owner.admin
+app.bootstrap.owner.employee-id=EMP-00001
+app.bootstrap.owner.full-name=System Owner
+app.bootstrap.owner.password=CHANGE_ME_STRONG_PASSWORD
+app.bootstrap.owner.must-change-password=false
 
 # JPA / Hibernate
 spring.jpa.hibernate.ddl-auto=update
