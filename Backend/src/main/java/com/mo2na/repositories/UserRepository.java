@@ -1,0 +1,41 @@
+package com.mo2na.repositories;
+
+import com.mo2na.model.Role;
+import com.mo2na.model.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
+
+import java.util.Optional;
+
+public interface UserRepository extends JpaRepository<User, Long> {
+
+    /** Serializes login attempts for the same account (including lockout-counter updates). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.username = :username and u.employeeId = :employeeId")
+    Optional<User> findByUsernameAndEmployeeId(@Param("username") String username,
+                                               @Param("employeeId") String employeeId);
+
+    /** Stable lock anchor that serializes generated employee-ID allocation across roles. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<User> findFirstByRoleOrderByUserIdAsc(Role role);
+
+    /** Pessimistic row lock used while changing a password and its lockout counters. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.userId = :userId")
+    Optional<User> findByIdForUpdate(@Param("userId") Long userId);
+
+    boolean existsByRole(Role role);
+
+    boolean existsByUsername(String username);
+
+    boolean existsByEmployeeId(String employeeId);
+
+    /**
+     * Counts all users with the given role.
+     * Used to compute the next sequential suffix for auto-generated employee IDs.
+     */
+    long countByRole(Role role);
+}
