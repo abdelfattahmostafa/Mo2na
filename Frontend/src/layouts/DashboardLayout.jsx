@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import BrandMark from '../components/BrandMark';
 import ThemeToggle from '../components/ThemeToggle';
 import { useAuth } from '../context/AuthContext';
-import { listNotifications, markAllNotificationsRead, markNotificationRead } from '../api/mockApi';
+import { listNotifications, markAllNotificationsRead, markNotificationRead } from '../api';
 
 const roleLabels = { OWNER: 'Owner', MANAGER: 'Manager', CASHIER: 'Cashier', STOREKEEPER: 'Storekeeper' };
 const privilegedRoles = ['OWNER', 'MANAGER'];
@@ -37,8 +37,8 @@ export default function DashboardLayout() {
     navigate(`/accounts${query ? `?q=${encodeURIComponent(query)}` : ''}`);
   }
 
-  function signOut() {
-    logout();
+  async function signOut() {
+    await logout();
     navigate('/login', { replace: true });
   }
 

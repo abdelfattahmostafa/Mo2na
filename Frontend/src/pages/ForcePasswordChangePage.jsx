@@ -53,7 +53,7 @@ export default function ForcePasswordChangePage() {
         <BrandMark inverse />
         <div className="password-top-actions">
           <ThemeToggle />
-          <button className="text-button light-text" onClick={() => { logout(); navigate('/login'); }}>Sign out</button>
+          <button className="text-button light-text" onClick={async () => { await logout(); navigate('/login'); }}>Sign out</button>
         </div>
       </div>
       <section className="password-card">

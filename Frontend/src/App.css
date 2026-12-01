@@ -21,8 +21,8 @@
 .eyebrow { color: #7c9184; font-size: 10px; font-weight: 700; letter-spacing: 1.45px; }
 
 /* Authentication */
-.login-screen { position: relative; isolation: isolate; display: grid; min-height: 100vh; padding: 32px 22px; place-items: center; background:url('./assets/Free\ Blog\ Website\ in\ Yellow\ Green\ Black\ Vintage\ Cinematica\ Style.png'); }
-.login-screen::before { position: absolute; z-index: 0; inset: 0; background: url('./assets/hospitality-background.png') right bottom / min(120vw, 1100px) auto no-repeat; content: ''; opacity: .18; pointer-events: none; }
+.login-screen { position: relative; isolation: isolate; display: grid; min-height: 100vh; padding: 32px 22px; place-items: center; background: url('./assets/cristofer-maximilian-a2Gm1TvTok0-unsplash.jpg') center / cover no-repeat; }
+.login-screen::before { position: absolute; z-index: 0; inset: 0; background: url('./assets/hospitality-background.png') right bottom / min(120vw, 900px) auto no-repeat; content: ''; opacity: .10; pointer-events: none; }
 
 .login-card { position: relative; z-index: 1; display: grid; width: min(1060px, 100%); min-height: 660px; grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); overflow: hidden; border-radius: 19px; background: #fff; box-shadow: 0 25px 80px #061d1240; }
 .login-form-panel { position: relative; display: flex; flex-direction: column; padding: 36px 48px 23px; }
@@ -309,7 +309,7 @@ tbody tr:hover { background: #fcfdfc; }
 :root[data-theme='dark'] body { background: var(--canvas); }
 :root[data-theme='dark'] .login-screen,
 :root[data-theme='dark'] .password-screen { background: radial-gradient(ellipse at 82% 13%, #24623d 0, transparent 38%), #0d2117; }
-:root[data-theme='dark'] .login-screen { background:url('./assets/Free\ Blog\ Website\ in\ Yellow\ Green\ Black\ Vintage\ Cinematica\ Style.png'); }
+:root[data-theme='dark'] .login-screen { background: url('./assets/jeremy-bishop-G9i_plbfDgk-unsplash.jpg') center / cover no-repeat; }
 :root[data-theme='dark'] .login-card,
 :root[data-theme='dark'] .login-form-panel,
 :root[data-theme='dark'] .password-card,

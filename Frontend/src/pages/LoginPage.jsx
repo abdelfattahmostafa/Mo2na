@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Eye, EyeOff, KeyRound, UserRound, UsersRound, ChevronDown, ArrowRight } from 'lucide-react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import BrandMark from '../components/BrandMark';
 import FormFeedback from '../components/FormFeedback';
 import ThemeToggle from '../components/ThemeToggle';
 import { useAuth } from '../context/AuthContext';
-import { demoAccounts } from '../api/mockApi';
+import { demoAccounts, useMockApi } from '../api';
 
 const roleNames = { OWNER: 'Owner', MANAGER: 'Manager', CASHIER: 'Cashier', STOREKEEPER: 'Storekeeper' };
 
@@ -29,10 +29,11 @@ function HospitalityIllustration() {
 
 export default function LoginPage() {
   const { login, isAuthenticated, user } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: '', password: '', employeeId: '' });
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(location.state?.sessionMessage || '');
   const [busy, setBusy] = useState(false);
   const [showDemos, setShowDemos] = useState(false);
 
@@ -101,7 +102,7 @@ export default function LoginPage() {
                 {busy ? <><span className="spinner" /> Signing in…</> : <>Sign In <ArrowRight size={17} /></>}
               </button>
             </form>
-            <div className="demo-drawer">
+            {useMockApi && <div className="demo-drawer">
               <button className="demo-toggle" onClick={() => setShowDemos((value) => !value)} aria-expanded={showDemos}>
                 <span>Demo credentials</span><ChevronDown size={16} className={showDemos ? 'rotate-icon' : ''} />
               </button>
@@ -115,7 +116,7 @@ export default function LoginPage() {
                 ))}
                 <p className="demo-password-hint">Password is pre-filled when you select an account.</p>
               </div>}
-            </div>
+            </div>}
           </div>
           <p className="login-legal">Authorized team members only · Mou'na Operations</p>
         </section>

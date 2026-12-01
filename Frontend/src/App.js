@@ -24,7 +24,7 @@ function AccessDeniedPage() {
       <span className="eyebrow">PERMISSION REQUIRED</span>
       <h1>This workspace isn’t available yet</h1>
       <p>Your {user?.role?.toLowerCase()} account does not have access to staff management or audit history. Ask an Owner or Manager for help.</p>
-      <button className="button button-primary" onClick={() => { logout(); navigate('/login'); }}>Sign out</button>
+      <button className="button button-primary" onClick={async () => { await logout(); navigate('/login'); }}>Sign out</button>
     </div>
   );
 }

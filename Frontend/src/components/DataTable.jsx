@@ -18,31 +18,36 @@ export default function DataTable({
   onPageChange,
   sortKey: externalSortKey,
   sortDirection: externalSortDirection,
-  onSort
+  onSort,
+  searchValue,
+  onSearchChange,
+  serverSide = false
 }) {
-  const [query, setQuery] = useState(initialQuery);
+  const [localQuery, setLocalQuery] = useState(initialQuery);
+  const query = searchValue ?? localQuery;
   const [localPage, setLocalPage] = useState(0);
   const [localSort, setLocalSort] = useState({ key: '', direction: 'asc' });
   const page = externalPage ?? localPage;
 
   useEffect(() => {
-    setQuery(initialQuery);
+    setLocalQuery(initialQuery);
     setLocalPage(0);
   }, [initialQuery]);
 
   const filtered = useMemo(() => rows.filter((row) => {
-    const matchesText = !query || searchKeys.some((key) => String(row[key] ?? '').toLowerCase().includes(query.toLowerCase()));
+    const matchesText = serverSide || !query || searchKeys.some((key) => String(row[key] ?? '').toLowerCase().includes(query.toLowerCase()));
     const matchesFilters = filters.every((filter) => {
       if (!filter.value || (Array.isArray(filter.value) && !filter.value.length)) return true;
       const value = row[filter.key];
       return Array.isArray(filter.value) ? filter.value.includes(value) : String(value) === String(filter.value);
     });
     return matchesText && matchesFilters;
-  }), [rows, query, searchKeys, filters]);
+  }), [rows, query, searchKeys, filters, serverSide]);
 
   const sortKey = externalSortKey ?? localSort.key;
   const sortDirection = externalSortDirection ?? localSort.direction;
   const sorted = useMemo(() => {
+    if (serverSide) return filtered;
     if (!sortKey || externalSortKey) return filtered;
     const column = columns.find((item) => item.key === sortKey);
     return [...filtered].sort((a, b) => {
@@ -53,7 +58,7 @@ export default function DataTable({
         : String(first ?? '').localeCompare(String(second ?? ''), undefined, { numeric: true });
       return sortDirection === 'asc' ? result : -result;
     });
-  }, [filtered, sortKey, sortDirection, externalSortKey, columns]);
+  }, [filtered, sortKey, sortDirection, externalSortKey, columns, serverSide]);
 
   const resultCount = totalElements ?? sorted.length;
   const pageCount = Math.max(1, Math.ceil(resultCount / pageSize));
@@ -85,7 +90,11 @@ export default function DataTable({
       <div className="table-toolbar">
         {showSearch && <label className="table-search">
           <Search size={17} />
-          <input value={query} onChange={(event) => { setQuery(event.target.value); setLocalPage(0); }} placeholder={searchPlaceholder} />
+          <input value={query} onChange={(event) => {
+            if (onSearchChange) onSearchChange(event.target.value);
+            else setLocalQuery(event.target.value);
+            setLocalPage(0);
+          }} placeholder={searchPlaceholder} />
         </label>}
         <div className="table-filters">
           {filters.map((filter) => (

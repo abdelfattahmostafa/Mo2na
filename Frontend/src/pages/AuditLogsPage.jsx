@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X, Clock3, Shield, UserRound } from 'lucide-react';
-import * as mockApi from '../api/mockApi';
+import * as api from '../api';
 import DataTable from '../components/DataTable';
 import FormFeedback from '../components/FormFeedback';
 import { sanitizeAuditValues } from '../api/auditSafety';
@@ -65,7 +65,9 @@ export default function AuditLogsPage() {
   const dateRangeInvalid = Boolean(filters.from && filters.to && filters.from > filters.to);
 
   useEffect(() => {
-    mockApi.listUsers().then(setActors).catch((requestError) => setError(requestError.message));
+    api.listUsers({ page: 0, size: 100 })
+      .then((result) => setActors(result.items))
+      .catch((requestError) => setError(requestError.message));
   }, []);
 
   useEffect(() => {
@@ -82,9 +84,7 @@ export default function AuditLogsPage() {
       size: 20,
       ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value))
     };
-    if (query.from) query.from = new Date(`${query.from}T00:00:00`).toISOString();
-    if (query.to) query.to = new Date(`${query.to}T23:59:59.999`).toISOString();
-    mockApi.listAuditLogs(query).then((result) => {
+    api.listAuditLogs(query).then((result) => {
       if (active) setRecords(result);
     }).catch((requestError) => {
       if (active) setError(requestError.message);
@@ -100,7 +100,7 @@ export default function AuditLogsPage() {
     setDetail(null);
     setDetailError('');
     setDetailLoading(true);
-    mockApi.getAuditLog(selectedId).then((value) => {
+    api.getAuditLog(selectedId).then((value) => {
       if (active) setDetail(value);
     }).catch((requestError) => {
       if (active) setDetailError(requestError.message);

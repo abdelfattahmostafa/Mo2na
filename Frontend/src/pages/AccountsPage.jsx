@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Copy, KeyRound, Pencil, Plus, RotateCcw, ShieldCheck, Trash2, Users, UserX } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import * as mockApi from '../api/mockApi';
+import * as api from '../api';
+import { useMockApi } from '../api';
 import ConfirmDialog from '../components/ConfirmDialog';
 import DataTable from '../components/DataTable';
 import FormFeedback from '../components/FormFeedback';
@@ -32,7 +33,7 @@ function AccountForm({ initial, roles, onSubmit, onCancel, busy, error, submitLa
     <form className="account-form" onSubmit={(event) => { event.preventDefault(); onSubmit(values); }}>
       <label className="field-label" htmlFor="fullName">Full name</label>
       <input className="form-input" id="fullName" maxLength="150" value={values.fullName} onChange={(event) => setValues({ ...values, fullName: event.target.value })} required />
-      {!initial.userId && <>
+      {!initial.userId && useMockApi && <>
         <label className="field-label" htmlFor="accountUsername">Username</label>
         <input className="form-input" id="accountUsername" autoComplete="off" value={values.username} onChange={(event) => setValues({ ...values, username: event.target.value })} required />
         <label className="field-label" htmlFor="accountEmployeeId">Employer ID</label>
@@ -55,11 +56,19 @@ function AccountForm({ initial, roles, onSubmit, onCancel, busy, error, submitLa
 export default function AccountsPage() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const [rows, setRows] = useState([]);
+  const [records, setRecords] = useState({ items: [], page: 0, size: 8, totalElements: 0, totalPages: 0, summary: null });
+  const [listOptions, setListOptions] = useState({
+    page: 0,
+    size: 8,
+    search: searchParams.get('q') || '',
+    role: '',
+    status: '',
+    sort: 'createdAt',
+    direction: 'desc'
+  });
+  const [searchText, setSearchText] = useState(searchParams.get('q') || '');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
   const [formMode, setFormMode] = useState('');
   const [selected, setSelected] = useState(null);
   const [formError, setFormError] = useState('');
@@ -68,32 +77,37 @@ export default function AccountsPage() {
   const [credentials, setCredentials] = useState(null);
   const [toast, setToast] = useState('');
 
-  async function loadUsers() {
+  const loadUsers = useCallback(async (options = listOptions) => {
     setLoading(true);
     setLoadError('');
     try {
-      setRows(await mockApi.listUsers());
+      setRecords(await api.listUsers(options));
     } catch (error) {
       setLoadError(error.message);
     } finally {
       setLoading(false);
     }
-  }
+  }, [listOptions]);
 
-  useEffect(() => { loadUsers(); }, []);
+  useEffect(() => { loadUsers(); }, [loadUsers]);
+  useEffect(() => {
+    if (searchText === listOptions.search) return undefined;
+    const timer = window.setTimeout(() => {
+      setListOptions((current) => ({ ...current, search: searchText, page: 0 }));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchText, listOptions.search]);
   useEffect(() => {
     if (!toast) return undefined;
     const timer = window.setTimeout(() => setToast(''), 3500);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const visibleRows = useMemo(() => rows.filter((row) => (
-    (!roleFilter || row.role === roleFilter) && (!statusFilter || row.accountStatus === statusFilter)
-  )), [rows, roleFilter, statusFilter]);
-  const total = rows.length;
-  const active = rows.filter((row) => row.accountStatus === 'ACTIVE').length;
-  const deactivated = rows.filter((row) => row.accountStatus === 'DEACTIVATED').length;
-  const pending = rows.filter((row) => row.mustChangePassword && row.accountStatus !== 'DELETED').length;
+  const rows = records.items;
+  const total = records.totalElements;
+  const active = records.summary?.active ?? '—';
+  const deactivated = records.summary?.deactivated ?? '—';
+  const pending = records.summary?.pending ?? '—';
 
   const allowedCreateRoles = user.role === 'OWNER'
     ? roleOptions.filter((role) => role.value === 'MANAGER')
@@ -116,11 +130,11 @@ export default function AccountsPage() {
     setFormError('');
     try {
       if (formMode === 'create') {
-        const result = await mockApi.createUser(values);
+        const result = await api.createUser(values);
         setCredentials({ user: result.user, password: result.temporaryPassword, heading: 'Generated credentials — shown once' });
         setToast('Account created successfully.');
       } else {
-        await mockApi.updateUser(selected.userId, values);
+        await api.updateUser(selected.userId, values);
         setToast('Account details updated.');
       }
       setFormMode('');
@@ -138,14 +152,14 @@ export default function AccountsPage() {
     try {
       if (type === 'status') {
         const next = account.accountStatus === 'ACTIVE' ? 'DEACTIVATED' : 'ACTIVE';
-        await mockApi.changeAccountStatus(account.userId, next);
+        await api.changeAccountStatus(account.userId, next);
         setToast(next === 'ACTIVE' ? 'Account reactivated.' : 'Account deactivated.');
       } else if (type === 'delete') {
-        await mockApi.softDeleteUser(account.userId);
+        await api.softDeleteUser(account.userId);
         setToast('Account soft-deleted.');
       } else if (type === 'reset') {
-        const result = await mockApi.resetPassword(account.userId);
-        setCredentials({ user: result.user, password: result.temporaryPassword, heading: 'Reset credentials — shown once' });
+        const result = await api.resetPassword(account.userId);
+        setCredentials({ user: { ...account, ...result.user }, password: result.temporaryPassword, heading: 'Reset credentials — shown once' });
       }
       setConfirmation(null);
       await loadUsers();
@@ -191,7 +205,11 @@ export default function AccountsPage() {
     ); } }
   ];
 
-  const createInitial = { fullName: '', username: '', employeeId: '', role: allowedCreateRoles[0]?.value || 'MANAGER' };
+  const createInitial = {
+    fullName: '',
+    ...(useMockApi ? { username: '', employeeId: '' } : {}),
+    role: allowedCreateRoles[0]?.value || 'MANAGER'
+  };
   const editInitial = selected ? { ...selected, role: selected.role } : createInitial;
 
   return (
@@ -207,21 +225,30 @@ export default function AccountsPage() {
         <article className="metric-card"><div className="metric-top"><span>Deactivated accounts</span><span className="metric-icon amber"><UserX size={18} /></span></div><strong>{deactivated}</strong><small>Access temporarily paused</small></article>
         <article className="metric-card"><div className="metric-top"><span>First-time password change</span><span className="metric-icon blue"><KeyRound size={18} /></span></div><strong>{pending}</strong><small>Pending first sign-in setup</small></article>
       </section>
-      <section className="section-title-row"><div><h2>Staff directory</h2><p>Review and manage team accounts.</p></div><span className="table-count">{visibleRows.length} staff members</span></section>
+      <section className="section-title-row"><div><h2>Staff directory</h2><p>Review and manage team accounts.</p></div><span className="table-count">{total} staff members</span></section>
       <DataTable
         columns={columns}
-        rows={visibleRows}
+        rows={rows}
         searchKeys={['fullName', 'username', 'employeeId']}
         initialQuery={searchParams.get('q') || ''}
+        searchValue={searchText}
+        onSearchChange={setSearchText}
+        serverSide
         searchPlaceholder="Search name, username, or employer ID"
         filters={[
-          { key: 'role', label: 'Role', value: roleFilter, onChange: setRoleFilter, options: roleOptions },
-          { key: 'accountStatus', label: 'Status', value: statusFilter, onChange: setStatusFilter, options: Object.entries(statusLabels).map(([value, label]) => ({ value, label })) }
+          { key: 'role', label: 'Role', value: listOptions.role, onChange: (value) => setListOptions((current) => ({ ...current, role: value, page: 0 })), options: roleOptions },
+          { key: 'accountStatus', label: 'Status', value: listOptions.status, onChange: (value) => setListOptions((current) => ({ ...current, status: value, page: 0 })), options: Object.entries(statusLabels).map(([value, label]) => ({ value, label })) }
         ]}
         loading={loading}
         error={loadError}
         emptyMessage="No staff accounts match these filters."
-        pageSize={8}
+        page={records.page}
+        pageSize={records.size}
+        totalElements={records.totalElements}
+        sortKey={listOptions.sort}
+        sortDirection={listOptions.direction}
+        onSort={(sort, direction) => setListOptions((current) => ({ ...current, sort, direction, page: 0 }))}
+        onPageChange={(page) => setListOptions((current) => ({ ...current, page }))}
       />
       {formMode && <Modal title={formMode === 'create' ? 'Create staff account' : `Edit ${selected.fullName}`} onClose={() => setFormMode('')}>
         <AccountForm
