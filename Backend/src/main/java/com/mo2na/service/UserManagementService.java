@@ -10,18 +10,28 @@ import com.mo2na.payload.CreateUserRequest;
 import com.mo2na.payload.CreateUserResponse;
 import com.mo2na.payload.ResetPasswordResponse;
 import com.mo2na.payload.UpdateUserRequest;
+import com.mo2na.payload.UserListResponse;
+import com.mo2na.payload.UserListSummary;
 import com.mo2na.payload.UserProfileResponse;
 import com.mo2na.repositories.UserRepository;
 import com.mo2na.util.TemporaryPasswordGenerator;
 import com.mo2na.util.UsernameGenerator;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 
@@ -55,6 +65,12 @@ public class UserManagementService {
 
     private static final Set<Role> ROLES_MANAGEABLE_BY_OWNER   = Set.of(Role.MANAGER);
     private static final Set<Role> ROLES_MANAGEABLE_BY_MANAGER = Set.of(Role.CASHIER, Role.STOREKEEPER);
+    private static final int       MAX_PAGE_SIZE               = 100;
+    private static final String    DEFAULT_SORT_FIELD          = "createdAt";
+    private static final Set<String> ALLOWED_SORT_FIELDS       = Set.of(
+            "userId", "employeeId", "fullName", "username",
+            "role", "accountStatus", "mustChangePassword", "createdAt"
+    );
 
     /**
      * Permitted account-status transitions keyed by the current status.
@@ -212,6 +228,70 @@ public class UserManagementService {
     }
 
     /**
+     * Lists staff accounts visible to the caller with pagination, filtering, search, and sorting.
+     *
+     * <p>Visibility follows the management hierarchy:
+     * <ul>
+     *   <li>OWNER sees MANAGER accounts only.</li>
+     *   <li>MANAGER sees CASHIER and STOREKEEPER accounts only.</li>
+     * </ul>
+     *
+     * @param callerRole   the {@code role} of the authenticated caller
+     * @param page         zero-based page index (must be &ge; 0)
+     * @param size         page size (1..100)
+     * @param search       optional case-insensitive match against {@code fullName}, {@code username}, or {@code employeeId}
+     * @param roleFilter   optional role filter
+     * @param statusFilter optional account status filter
+     * @param sortBy       optional sortable field name (defaults to {@code createdAt})
+     * @param direction    optional sort direction ({@code asc} or {@code desc}, defaults to {@code desc})
+     * @return paginated visible staff profiles plus aggregated summary counts across the caller's visible scope
+     * @throws ApiException 400 if pagination or sort parameters are invalid
+     * @throws ApiException 403 if the caller's role is not permitted to view staff accounts
+     */
+    @Transactional(readOnly = true)
+    public UserListResponse listUsers(
+            Role          callerRole,
+            int           page,
+            int           size,
+            String        search,
+            Role          roleFilter,
+            AccountStatus statusFilter,
+            String        sortBy,
+            String        direction
+    ) {
+        Set<Role> visibleRoles = resolveVisibleRoles(callerRole);
+        validatePagination(page, size);
+
+        String         sortField     = resolveSortField(sortBy);
+        Sort.Direction sortDirection = resolveSortDirection(direction);
+        UserListSummary summary      = summarizeVisibleUsers(visibleRoles);
+
+        if (roleFilter != null && !visibleRoles.contains(roleFilter)) {
+            return new UserListResponse(List.of(), page, size, 0L, 0, summary);
+        }
+
+        Set<Role> targetRoles = roleFilter != null ? Set.of(roleFilter) : visibleRoles;
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(sortDirection, sortField).and(Sort.by(Sort.Direction.ASC, "userId"))
+        );
+
+        Specification<User> spec = buildUserListSpecification(targetRoles, statusFilter, search);
+        Page<UserProfileResponse> resultPage = userRepository.findAll(spec, pageable)
+                .map(UserProfileResponse::from);
+
+        return new UserListResponse(
+                resultPage.getContent(),
+                resultPage.getNumber(),
+                resultPage.getSize(),
+                resultPage.getTotalElements(),
+                resultPage.getTotalPages(),
+                summary
+        );
+    }
+
+    /**
      * Retrieves the full profile of a target user under the caller's authority.
      *
      * <p>The database lookup is intentionally not cached so authorization is evaluated
@@ -294,20 +374,107 @@ public class UserManagementService {
      * @param action     a human-readable verb for the error message (e.g. "create", "delete")
      * @throws ApiException 403 if the caller's role is not permitted to perform {@code action} on {@code targetRole}
      */
-    private void validateManagementPermission(Role callerRole, Role targetRole, String action) {
-        boolean isAllowed = switch (callerRole) {
-            case OWNER   -> ROLES_MANAGEABLE_BY_OWNER.contains(targetRole);
-            case MANAGER -> ROLES_MANAGEABLE_BY_MANAGER.contains(targetRole);
-            default      -> false;
+    private Set<Role> manageableRolesFor(Role callerRole) {
+        return switch (callerRole) {
+            case OWNER   -> ROLES_MANAGEABLE_BY_OWNER;
+            case MANAGER -> ROLES_MANAGEABLE_BY_MANAGER;
+            default      -> Set.of();
         };
+    }
 
-        if (!isAllowed) {
+    private Set<Role> resolveVisibleRoles(Role callerRole) {
+        Set<Role> visibleRoles = manageableRolesFor(callerRole);
+        if (visibleRoles.isEmpty()) {
+            throw ApiException.forbidden(
+                    "ACTION_NOT_PERMITTED",
+                    callerRole.name() + " is not permitted to list staff accounts."
+            );
+        }
+        return visibleRoles;
+    }
+
+    private void validateManagementPermission(Role callerRole, Role targetRole, String action) {
+        if (!manageableRolesFor(callerRole).contains(targetRole)) {
             throw ApiException.forbidden(
                     "ACTION_NOT_PERMITTED",
                     callerRole.name() + " is not permitted to " + action + " "
                             + (targetRole == Role.OWNER ? "an " : "a ") + targetRole.name() + " account."
             );
         }
+    }
+
+    private void validatePagination(int page, int size) {
+        if (page < 0) {
+            throw ApiException.badRequest("INVALID_PAGE", "Page index must be zero or greater.");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw ApiException.badRequest(
+                    "INVALID_PAGE_SIZE",
+                    "Page size must be between 1 and " + MAX_PAGE_SIZE + "."
+            );
+        }
+    }
+
+    private String resolveSortField(String sortBy) {
+        if (sortBy == null || sortBy.isBlank()) {
+            return DEFAULT_SORT_FIELD;
+        }
+        String trimmed = sortBy.trim();
+        if (!ALLOWED_SORT_FIELDS.contains(trimmed)) {
+            throw ApiException.badRequest("INVALID_SORT_FIELD", "Unsupported sort field: " + trimmed + ".");
+        }
+        return trimmed;
+    }
+
+    private Sort.Direction resolveSortDirection(String direction) {
+        if (direction == null || direction.isBlank()) {
+            return Sort.Direction.DESC;
+        }
+        return switch (direction.trim().toUpperCase(Locale.ROOT)) {
+            case "ASC"  -> Sort.Direction.ASC;
+            case "DESC" -> Sort.Direction.DESC;
+            default     -> throw ApiException.badRequest(
+                    "INVALID_SORT_DIRECTION",
+                    "Sort direction must be 'asc' or 'desc'."
+            );
+        };
+    }
+
+    private UserListSummary summarizeVisibleUsers(Set<Role> visibleRoles) {
+        UserListSummary summary = userRepository.summarizeByRoles(visibleRoles);
+        return summary != null ? summary : new UserListSummary(0L, 0L, 0L);
+    }
+
+    private Specification<User> buildUserListSpecification(
+            Set<Role>     targetRoles,
+            AccountStatus statusFilter,
+            String        search
+    ) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(root.get("role").in(targetRoles));
+
+            if (statusFilter != null) {
+                predicates.add(cb.equal(root.get("accountStatus"), statusFilter));
+            }
+
+            if (search != null && !search.isBlank()) {
+                String pattern = "%" + escapeLikePattern(search.trim().toLowerCase(Locale.ROOT)) + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("fullName")), pattern, '\\'),
+                        cb.like(cb.lower(root.get("username")), pattern, '\\'),
+                        cb.like(cb.lower(root.get("employeeId")), pattern, '\\')
+                ));
+            }
+
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
+    private String escapeLikePattern(String value) {
+        return value.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     /**

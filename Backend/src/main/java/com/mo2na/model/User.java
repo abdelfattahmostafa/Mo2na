@@ -27,7 +27,9 @@ import java.time.Instant;
         name = "users",
         indexes = {
                 // role is queried on every staff creation (countByRole) and bootstrap (existsByRole)
-                @Index(name = "idx_users_role", columnList = "role")
+                @Index(name = "idx_users_role", columnList = "role"),
+                // (role, account_status) accelerates staff directory filtering and summary aggregation
+                @Index(name = "idx_users_role_status", columnList = "role, account_status")
                 // username and employee_id are covered by their own UNIQUE constraints (implicit B-tree indexes)
         }
 )
