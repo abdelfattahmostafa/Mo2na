@@ -1,5 +1,7 @@
 package com.mo2na.controller;
 
+import com.mo2na.model.AccountStatus;
+import com.mo2na.model.Role;
 import com.mo2na.payload.ApiResponse;
 import com.mo2na.payload.ChangeAccountStatusRequest;
 import com.mo2na.payload.ChangeAccountStatusResponse;
@@ -7,6 +9,7 @@ import com.mo2na.payload.CreateUserRequest;
 import com.mo2na.payload.CreateUserResponse;
 import com.mo2na.payload.ResetPasswordResponse;
 import com.mo2na.payload.UpdateUserRequest;
+import com.mo2na.payload.UserListResponse;
 import com.mo2na.payload.UserProfileResponse;
 import com.mo2na.security.CustomUserDetails;
 import com.mo2na.security.SecurityUtils;
@@ -24,6 +27,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -44,6 +48,48 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserManagementController {
 
     private final UserManagementService userManagementService;
+
+    /**
+     * Lists staff accounts visible to the authenticated caller.
+     *
+     * <p>Visibility is determined by the caller's role:
+     * <ul>
+     *   <li>OWNER receives MANAGER accounts only.</li>
+     *   <li>MANAGER receives CASHIER and STOREKEEPER accounts only.</li>
+     * </ul>
+     *
+     * @param page          zero-based page index (defaults to {@code 0})
+     * @param size          page size in {@code 1..100} (defaults to {@code 20})
+     * @param search        optional case-insensitive search term matching fullName, username, or employeeId
+     * @param role          optional role filter
+     * @param accountStatus optional status filter
+     * @param sort          sortable field name (defaults to {@code createdAt})
+     * @param direction     sort direction {@code asc} or {@code desc} (defaults to {@code desc})
+     * @return {@code 200 OK} with paginated visible staff profiles and status summary counts
+     */
+    @GetMapping
+    public ResponseEntity<ApiResponse<UserListResponse>> listUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Role role,
+            @RequestParam(required = false) AccountStatus accountStatus,
+            @RequestParam(defaultValue = "createdAt") String sort,
+            @RequestParam(defaultValue = "desc") String direction
+    ) {
+        CustomUserDetails caller = SecurityUtils.getCurrentUser();
+        UserListResponse response = userManagementService.listUsers(
+                caller.getRole(),
+                page,
+                size,
+                search,
+                role,
+                accountStatus,
+                sort,
+                direction
+        );
+        return ResponseEntity.ok(ApiResponse.ok(response));
+    }
 
     /**
      * Retrieves the full profile of a target user.

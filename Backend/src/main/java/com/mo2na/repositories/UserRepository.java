@@ -2,15 +2,18 @@ package com.mo2na.repositories;
 
 import com.mo2na.model.Role;
 import com.mo2na.model.User;
+import com.mo2na.payload.UserListSummary;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
+import java.util.Collection;
 import java.util.Optional;
 
-public interface UserRepository extends JpaRepository<User, Long> {
+public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
 
     /** Serializes login attempts for the same account (including lockout-counter updates). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -38,4 +41,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * Used to compute the next sequential suffix for auto-generated employee IDs.
      */
     long countByRole(Role role);
+
+    /**
+     * Aggregates active, deactivated, and pending-password-change counts in one query
+     * for all accounts within the caller's visible role scope.
+     */
+    @Query("""
+            select new com.mo2na.payload.UserListSummary(
+                coalesce(sum(case when u.accountStatus = com.mo2na.model.AccountStatus.ACTIVE then 1L else 0L end), 0L),
+                coalesce(sum(case when u.accountStatus = com.mo2na.model.AccountStatus.DEACTIVATED then 1L else 0L end), 0L),
+                coalesce(sum(case when u.mustChangePassword = true and u.accountStatus <> com.mo2na.model.AccountStatus.DELETED then 1L else 0L end), 0L)
+            )
+            from User u
+            where u.role in :roles
+            """)
+    UserListSummary summarizeByRoles(@Param("roles") Collection<Role> roles);
 }
