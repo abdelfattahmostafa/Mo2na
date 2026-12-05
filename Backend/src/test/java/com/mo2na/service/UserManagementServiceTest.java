@@ -46,11 +46,16 @@ class UserManagementServiceTest {
     @Mock
     private RefreshTokenService refreshTokenService;
 
+    @Mock
+    private AuditLogService auditLogService;
+
     private UserManagementService userManagementService;
 
     @BeforeEach
     void setUp() {
-        userManagementService = new UserManagementService(userRepository, passwordEncoder, refreshTokenService);
+        userManagementService = new UserManagementService(
+                userRepository, passwordEncoder, refreshTokenService, auditLogService
+        );
     }
 
     @Test

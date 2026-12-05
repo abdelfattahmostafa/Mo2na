@@ -11,6 +11,7 @@ import com.mo2na.security.ForcedPasswordChangeFilter;
 import com.mo2na.security.JwtAuthenticationFilter;
 import com.mo2na.security.RestAccessDeniedHandler;
 import com.mo2na.security.RestAuthenticationEntryPoint;
+import com.mo2na.service.AuditLogService;
 import com.mo2na.service.JwtService;
 import com.mo2na.service.RefreshTokenService;
 import com.mo2na.service.UserManagementService;
@@ -68,6 +69,9 @@ class UserManagementWebMvcTest {
 
     @MockitoBean
     private PasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    private AuditLogService auditLogService;
 
     @Test
     @SuppressWarnings("unchecked")

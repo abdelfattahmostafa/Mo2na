@@ -1,6 +1,8 @@
 package com.mo2na.service;
 
 import com.mo2na.exceptions.ApiException;
+import com.mo2na.model.AuditActionType;
+import com.mo2na.model.AuditModule;
 import com.mo2na.model.User;
 import com.mo2na.payload.ChangePasswordRequest;
 import com.mo2na.payload.ChangePasswordResponse;
@@ -20,6 +22,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Handles three-field login, lockout, JWT/refresh token lifecycle, and password changes.
@@ -34,16 +37,19 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final AuditLogService auditLogService;
     private final String dummyPasswordHash;
 
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       RefreshTokenService refreshTokenService) {
+                       RefreshTokenService refreshTokenService,
+                       AuditLogService auditLogService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
+        this.auditLogService = auditLogService;
         this.dummyPasswordHash = passwordEncoder.encode("constant-time-login-check-value");
     }
 
@@ -197,6 +203,7 @@ public class AuthService {
             throw ApiException.badRequest("PASSWORD_REUSE", "New password must differ from the current password.");
         }
 
+        boolean previousMustChangePassword = user.isMustChangePassword();
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
         user.setFailedLoginAttempts(0);
@@ -206,6 +213,15 @@ public class AuthService {
         userRepository.save(user);
 
         refreshTokenService.revokeAllForUser(currentUserId);
+        auditLogService.record(
+                currentUserId,
+                AuditModule.IDENTITY,
+                AuditActionType.PASSWORD_CHANGED,
+                "User",
+                user.getEmployeeId(),
+                Map.of("mustChangePassword", previousMustChangePassword),
+                Map.of("mustChangePassword", false)
+        );
 
         return new ChangePasswordResponse("Password changed successfully.", false);
     }

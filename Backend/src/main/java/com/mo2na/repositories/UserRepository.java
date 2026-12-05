@@ -36,6 +36,8 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
     boolean existsByEmployeeId(String employeeId);
 
+    Optional<User> findByEmployeeId(String employeeId);
+
     /**
      * Counts all users with the given role.
      * Used to compute the next sequential suffix for auto-generated employee IDs.
