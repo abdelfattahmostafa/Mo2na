@@ -43,6 +43,9 @@ class AuthServiceTest {
     @Mock
     private RefreshTokenService refreshTokenService;
 
+    @Mock
+    private AuditLogService auditLogService;
+
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
     private AuthService authService;
@@ -51,7 +54,7 @@ class AuthServiceTest {
     void setUp() {
         passwordEncoder = new BCryptPasswordEncoder();
         jwtService = new JwtService(TEST_SECRET, 86400000L);
-        authService = new AuthService(userRepository, passwordEncoder, jwtService, refreshTokenService);
+        authService = new AuthService(userRepository, passwordEncoder, jwtService, refreshTokenService, auditLogService);
     }
 
     @Test

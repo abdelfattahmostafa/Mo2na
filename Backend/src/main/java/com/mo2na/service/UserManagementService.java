@@ -2,6 +2,8 @@ package com.mo2na.service;
 
 import com.mo2na.exceptions.ApiException;
 import com.mo2na.model.AccountStatus;
+import com.mo2na.model.AuditActionType;
+import com.mo2na.model.AuditModule;
 import com.mo2na.model.Role;
 import com.mo2na.model.User;
 import com.mo2na.payload.ChangeAccountStatusRequest;
@@ -85,6 +87,7 @@ public class UserManagementService {
     private final UserRepository     userRepository;
     private final PasswordEncoder    passwordEncoder;
     private final RefreshTokenService refreshTokenService;
+    private final AuditLogService    auditLogService;
 
     /**
      * Creates a new staff member under the caller's authority.
@@ -108,6 +111,22 @@ public class UserManagementService {
 
         User newUser = buildNewUser(request, employeeId, username, passwordHash, callerId);
         User saved   = userRepository.save(newUser);
+
+        auditLogService.record(
+                callerId,
+                AuditModule.STAFF,
+                AuditActionType.USER_CREATED,
+                "User",
+                saved.getEmployeeId(),
+                null,
+                Map.of(
+                        "employeeId", saved.getEmployeeId(),
+                        "username", saved.getUsername(),
+                        "fullName", saved.getFullName(),
+                        "role", saved.getRole().name(),
+                        "accountStatus", saved.getAccountStatus().name()
+                )
+        );
 
         return toResponse(saved, temporaryPassword);
     }
@@ -138,10 +157,20 @@ public class UserManagementService {
         String temporaryPassword = TemporaryPasswordGenerator.generate();
         String passwordHash      = passwordEncoder.encode(temporaryPassword);
 
+        boolean previousMustChange = targetUser.isMustChangePassword();
         applyPasswordReset(targetUser, passwordHash, callerId);
         userRepository.save(targetUser);
 
         refreshTokenService.revokeAllForUser(targetUserId);
+        auditLogService.record(
+                callerId,
+                AuditModule.IDENTITY,
+                AuditActionType.PASSWORD_RESET,
+                "User",
+                targetUser.getEmployeeId(),
+                Map.of("mustChangePassword", previousMustChange),
+                Map.of("mustChangePassword", true)
+        );
 
         return new ResetPasswordResponse(targetUserId, true, temporaryPassword);
     }
@@ -176,10 +205,20 @@ public class UserManagementService {
             );
         }
 
+        AccountStatus previousStatus = targetUser.getAccountStatus();
         applyStatusChange(targetUser, AccountStatus.DELETED, callerId);
         userRepository.save(targetUser);
 
         refreshTokenService.revokeAllForUser(targetUserId);
+        auditLogService.record(
+                callerId,
+                AuditModule.STAFF,
+                AuditActionType.USER_SOFT_DELETED,
+                "User",
+                targetUser.getEmployeeId(),
+                Map.of("accountStatus", previousStatus.name()),
+                Map.of("accountStatus", AccountStatus.DELETED.name())
+        );
     }
 
     /**
@@ -214,8 +253,9 @@ public class UserManagementService {
         User targetUser    = findUserById(targetUserId);
         AccountStatus newStatus = request.accountStatus();
 
+        AccountStatus previousStatus = targetUser.getAccountStatus();
         validateManagementPermission(callerRole, targetUser.getRole(), "change the status of");
-        validateStatusTransition(targetUser.getAccountStatus(), newStatus, targetUserId);
+        validateStatusTransition(previousStatus, newStatus, targetUserId);
 
         applyStatusChange(targetUser, newStatus, callerId);
         userRepository.save(targetUser);
@@ -223,6 +263,17 @@ public class UserManagementService {
         if (!newStatus.canAuthenticate()) {
             refreshTokenService.revokeAllForUser(targetUserId);
         }
+
+        AuditActionType actionType = resolveStatusAuditAction(previousStatus, newStatus);
+        auditLogService.record(
+                callerId,
+                AuditModule.STAFF,
+                actionType,
+                "User",
+                targetUser.getEmployeeId(),
+                Map.of("accountStatus", previousStatus.name()),
+                Map.of("accountStatus", newStatus.name())
+        );
 
         return new ChangeAccountStatusResponse(targetUserId, newStatus);
     }
@@ -349,6 +400,11 @@ public class UserManagementService {
         validateManagementPermission(callerRole, targetUser.getRole(), "update");
         validateManagementPermission(callerRole, request.role(), "assign the role of");
 
+        Map<String, Object> oldValues = Map.of(
+                "fullName", targetUser.getFullName(),
+                "role", targetUser.getRole().name(),
+                "employeeId", targetUser.getEmployeeId()
+        );
         String newEmployeeId = targetUser.getEmployeeId();
         if (targetUser.getRole() != request.role()) {
             lockEmployeeIdAllocation();
@@ -357,7 +413,31 @@ public class UserManagementService {
         applyUserUpdate(targetUser, request, newEmployeeId, callerId);
         User saved = userRepository.save(targetUser);
 
+        auditLogService.record(
+                callerId,
+                AuditModule.STAFF,
+                AuditActionType.USER_UPDATED,
+                "User",
+                saved.getEmployeeId(),
+                oldValues,
+                Map.of(
+                        "fullName", saved.getFullName(),
+                        "role", saved.getRole().name(),
+                        "employeeId", saved.getEmployeeId()
+                )
+        );
+
         return UserProfileResponse.from(saved);
+    }
+
+    private static AuditActionType resolveStatusAuditAction(AccountStatus previousStatus, AccountStatus newStatus) {
+        return switch (newStatus) {
+            case DEACTIVATED -> AuditActionType.USER_DEACTIVATED;
+            case DELETED     -> AuditActionType.USER_SOFT_DELETED;
+            case ACTIVE      -> previousStatus == AccountStatus.DEACTIVATED
+                    ? AuditActionType.USER_REACTIVATED
+                    : AuditActionType.USER_ACTIVATED;
+        };
     }
 
     // -------------------------------------------------------------------------
