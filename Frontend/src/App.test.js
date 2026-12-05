@@ -9,6 +9,7 @@ import {
   resetMockApi
 } from './api/mockApi';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import BrandMark from './components/BrandMark';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 
 beforeEach(() => {
@@ -100,14 +101,26 @@ test('notification mock inbox starts unread and persists read state', async () =
 test('theme toggle switches to dark mode and persists the preference', async () => {
   function ThemeTestControl() {
     const { theme, toggleTheme } = useTheme();
-    return <button type="button" onClick={toggleTheme}>{theme}</button>;
+    return (
+      <>
+        <BrandMark />
+        <button type="button" onClick={toggleTheme}>{theme}</button>
+      </>
+    );
   }
 
   render(<ThemeProvider><ThemeTestControl /></ThemeProvider>);
+
+  const brand = screen.getByRole('img', { name: "Mou'na" });
+  const logoImg = brand.querySelector('img');
+  expect(brand).not.toHaveClass('is-dark');
+  expect(logoImg.getAttribute('src')).toContain('mouna_logo_upscaled_4x.png');
 
   fireEvent.click(screen.getByRole('button', { name: 'light' }));
   await waitFor(() => {
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     expect(localStorage.getItem('mouna.theme.v1')).toBe('dark');
+    expect(brand).toHaveClass('is-dark');
+    expect(logoImg.getAttribute('src')).toContain('Mou’na Dark Mode Logo.png');
   });
 });

@@ -1,6 +1,6 @@
 import { request } from './httpClient';
 import { login } from './authApi';
-import { createUser } from './staffApi';
+import { createUser, listUsers } from './staffApi';
 import { listAuditLogs } from './auditLogsApi';
 
 function jsonResponse(status, payload) {
@@ -146,4 +146,53 @@ test('audit filters are validated before sending and list requests use only GET'
   expect(url).toContain('moduleName=IDENTITY');
   expect(url).toContain('from=2026-12-01T00%3A00%3A00.000Z');
   expect(options.method).toBe('GET');
+});
+
+test('listUsers sends paging/filter params and maps items and summary from backend envelope', async () => {
+  localStorage.setItem('mouna.session.v1', JSON.stringify({
+    accessToken: 'owner-token',
+    user: { userId: 1, role: 'OWNER' }
+  }));
+  global.fetch.mockResolvedValue(jsonResponse(200, {
+    success: true,
+    data: {
+      items: [
+        {
+          userId: 5,
+          employeeId: 'MGR-00001',
+          username: 'omar.nabil',
+          fullName: 'Omar Nabil',
+          role: 'MANAGER',
+          accountStatus: 'ACTIVE',
+          mustChangePassword: false,
+          createdAt: '2026-12-01T10:00:00Z'
+        }
+      ],
+      page: 0,
+      size: 8,
+      totalElements: 1,
+      totalPages: 1,
+      summary: { active: 1, deactivated: 0, pending: 0 }
+    }
+  }));
+
+  const result = await listUsers({
+    page: 0,
+    size: 8,
+    search: 'omar',
+    role: 'MANAGER',
+    status: 'ACTIVE',
+    sort: 'createdAt',
+    direction: 'desc'
+  });
+
+  const [url] = global.fetch.mock.calls[0];
+  expect(url).toContain('/api/users?');
+  expect(url).toContain('search=omar');
+  expect(url).toContain('role=MANAGER');
+  expect(url).toContain('accountStatus=ACTIVE');
+  expect(result.items).toHaveLength(1);
+  expect(result.items[0]).toMatchObject({ userId: 5, role: 'MANAGER', employeeId: 'MGR-00001' });
+  expect(result.totalElements).toBe(1);
+  expect(result.summary).toEqual({ active: 1, deactivated: 0, pending: 0 });
 });

@@ -167,7 +167,7 @@ export async function createUser(input) {
     fail('USERNAME_EXISTS', 'That username is already in use.');
   }
   if (state.users.some((user) => user.employeeId.toLowerCase() === input.employeeId.trim().toLowerCase())) {
-    fail('EMPLOYEE_ID_EXISTS', 'That employer ID is already in use.');
+    fail('EMPLOYEE_ID_EXISTS', 'That employee ID is already in use.');
   }
   const actorRole = getActor()?.role;
   const roleAllowed = actorRole === 'OWNER'

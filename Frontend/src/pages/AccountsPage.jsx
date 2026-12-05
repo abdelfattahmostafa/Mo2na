@@ -36,7 +36,7 @@ function AccountForm({ initial, roles, onSubmit, onCancel, busy, error, submitLa
       {!initial.userId && useMockApi && <>
         <label className="field-label" htmlFor="accountUsername">Username</label>
         <input className="form-input" id="accountUsername" autoComplete="off" value={values.username} onChange={(event) => setValues({ ...values, username: event.target.value })} required />
-        <label className="field-label" htmlFor="accountEmployeeId">Employer ID</label>
+        <label className="field-label" htmlFor="accountEmployeeId">Employee ID</label>
         <input className="form-input" id="accountEmployeeId" value={values.employeeId} onChange={(event) => setValues({ ...values, employeeId: event.target.value })} required />
       </>}
       <label className="field-label" htmlFor="accountRole">Role</label>
@@ -44,7 +44,7 @@ function AccountForm({ initial, roles, onSubmit, onCancel, busy, error, submitLa
         {roles.map((role) => <option value={role.value} key={role.value}>{role.label}</option>)}
       </select>
       <FormFeedback>{error}</FormFeedback>
-      <p className="form-hint">{initial.userId ? 'Username and employer ID are identity fields and cannot be changed here.' : 'A temporary password will be generated and displayed once after the account is created.'}</p>
+      <p className="form-hint">{initial.userId ? 'Username and employee ID are identity fields and cannot be changed here.' : 'A temporary password will be generated and displayed once after the account is created.'}</p>
       <div className="dialog-actions">
         <button className="button button-secondary" type="button" onClick={onCancel}>Cancel</button>
         <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>
@@ -171,7 +171,7 @@ export default function AccountsPage() {
   }
 
   async function copyCredentials() {
-    const text = `Mou'na temporary credentials\nName: ${credentials.user.fullName}\nUsername: ${credentials.user.username}\nEmployer ID: ${credentials.user.employeeId}\nTemporary password: ${credentials.password}`;
+    const text = `Mou'na temporary credentials\nName: ${credentials.user.fullName}\nUsername: ${credentials.user.username}\nEmployee ID: ${credentials.user.employeeId}\nTemporary password: ${credentials.password}`;
     try {
       await navigator.clipboard.writeText(text);
       setCredentials({ ...credentials, copied: true });
@@ -181,7 +181,7 @@ export default function AccountsPage() {
   }
 
   const columns = [
-    { key: 'employeeId', label: 'Employer ID', render: (row) => <span className="mono-text">{row.employeeId}</span> },
+    { key: 'employeeId', label: 'Employee ID', render: (row) => <span className="mono-text">{row.employeeId}</span> },
     { key: 'fullName', label: 'Full name', render: (row) => <div className="person-cell"><span className="table-avatar">{row.fullName.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span><strong>{row.fullName}</strong></div> },
     { key: 'username', label: 'Username', render: (row) => <span className="muted">@{row.username}</span> },
     { key: 'role', label: 'Role', render: (row) => <span className={`role-chip role-${row.role.toLowerCase()}`}>{roleLabels[row.role]}</span> },
@@ -234,9 +234,9 @@ export default function AccountsPage() {
         searchValue={searchText}
         onSearchChange={setSearchText}
         serverSide
-        searchPlaceholder="Search name, username, or employer ID"
+        searchPlaceholder="Search name, username, or employee ID"
         filters={[
-          { key: 'role', label: 'Role', value: listOptions.role, onChange: (value) => setListOptions((current) => ({ ...current, role: value, page: 0 })), options: roleOptions },
+          { key: 'role', label: 'Role', value: listOptions.role, onChange: (value) => setListOptions((current) => ({ ...current, role: value, page: 0 })), options: allowedCreateRoles },
           { key: 'accountStatus', label: 'Status', value: listOptions.status, onChange: (value) => setListOptions((current) => ({ ...current, status: value, page: 0 })), options: Object.entries(statusLabels).map(([value, label]) => ({ value, label })) }
         ]}
         loading={loading}
@@ -266,7 +266,7 @@ export default function AccountsPage() {
         <dl className="credentials-list">
           <div><dt>Full name</dt><dd>{credentials.user.fullName}</dd></div>
           <div><dt>Username</dt><dd>{credentials.user.username}</dd></div>
-          <div><dt>Employer ID</dt><dd>{credentials.user.employeeId}</dd></div>
+          <div><dt>Employee ID</dt><dd>{credentials.user.employeeId}</dd></div>
           <div><dt>Role</dt><dd>{roleLabels[credentials.user.role]}</dd></div>
           <div className="credential-secret"><dt>Temporary password</dt><dd>{credentials.password}</dd></div>
         </dl>

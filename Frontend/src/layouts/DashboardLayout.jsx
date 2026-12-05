@@ -83,7 +83,6 @@ export default function DashboardLayout() {
         <div className="sidebar-bottom">
           <div className="sidebar-section-label">GENERAL</div>
           <button className="nav-item logout-link" onClick={signOut}><LogOut size={18} /><span>Logout</span></button>
-          <div className="sidebar-footnote"><span className="online-dot" />Workspace is up to date</div>
         </div>
       </aside>
       <div className="workspace">

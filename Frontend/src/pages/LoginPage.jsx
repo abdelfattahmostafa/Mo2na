@@ -48,8 +48,8 @@ export default function LoginPage() {
 
   async function submit(event) {
     event.preventDefault();
-    if (!form.username.trim() || !form.password || !form.employeeId.trim()) {
-      setError('Enter your username, password, and employer ID to continue.');
+    if (!form.username.trim() || !form.employeeId.trim() || !form.password) {
+      setError('Enter your username, employee ID, and password to continue.');
       return;
     }
     setBusy(true);
@@ -86,16 +86,16 @@ export default function LoginPage() {
                 <UserRound size={17} />
                 <input id="username" name="username" autoComplete="username" placeholder="Enter your username" value={form.username} onChange={(event) => update('username', event.target.value)} />
               </div>
+              <label className="field-label" htmlFor="employeeId">Employee ID</label>
+              <div className="input-wrap">
+                <UsersRound size={17} />
+                <input id="employeeId" name="employeeId" autoComplete="username" placeholder="e.g. MGR-00002" value={form.employeeId} onChange={(event) => update('employeeId', event.target.value)} />
+              </div>
               <label className="field-label" htmlFor="password">Password</label>
               <div className="input-wrap">
                 <KeyRound size={17} />
                 <input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={(event) => update('password', event.target.value)} />
                 <button className="input-action" type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
-              </div>
-              <label className="field-label" htmlFor="employeeId">Employer ID</label>
-              <div className="input-wrap">
-                <UsersRound size={17} />
-                <input id="employeeId" name="employeeId" autoComplete="username" placeholder="e.g. MGR-00002" value={form.employeeId} onChange={(event) => update('employeeId', event.target.value)} />
               </div>
               <FormFeedback className="login-error">{error}</FormFeedback>
               <button className="button button-primary login-submit" type="submit" disabled={busy}>
