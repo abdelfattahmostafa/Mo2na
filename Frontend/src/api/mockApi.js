@@ -292,15 +292,36 @@ export async function listAuditLogs(filters = {}) {
   let items = [...state.auditLogs].sort((a, b) => (
     new Date(b.performedAt) - new Date(a.performedAt) || b.auditLogId - a.auditLogId
   ));
-  items = items.filter((item) => (
-    (!filters.performedBy || String(item.performedBy) === String(filters.performedBy))
-    && (!filters.moduleName || item.moduleName === filters.moduleName)
-    && (!filters.actionType || item.actionType === filters.actionType)
-    && (!filters.affectedEntityName || item.affectedEntityName.toLowerCase().includes(filters.affectedEntityName.toLowerCase()))
-    && (!filters.affectedEntityId || item.affectedEntityId.toLowerCase().includes(filters.affectedEntityId.toLowerCase()))
-    && (!filters.from || new Date(item.performedAt) >= new Date(filters.from))
-    && (!filters.to || new Date(item.performedAt) <= new Date(filters.to))
-  ));
+  items = items.filter((item) => {
+    const actor = state.users.find((user) => user.userId === item.performedBy);
+    const actorMatches = !filters.performedBy || (() => {
+      const target = String(filters.performedBy).trim();
+      if (String(item.performedBy) === target) return true;
+      return actor?.employeeId === target;
+    })();
+    const searchTerm = (filters.search || '').trim().toLowerCase();
+    const searchMatches = !searchTerm || [
+      item.moduleName,
+      item.actionType,
+      item.actionType?.replaceAll('_', ' '),
+      item.affectedEntityName,
+      item.affectedEntityId,
+      actor?.fullName,
+      actor?.employeeId,
+      actor?.username,
+      item.performedBy == null ? 'system' : ''
+    ].some((value) => String(value || '').toLowerCase().includes(searchTerm));
+    return (
+      actorMatches
+      && searchMatches
+      && (!filters.moduleName || item.moduleName === filters.moduleName)
+      && (!filters.actionType || item.actionType === filters.actionType)
+      && (!filters.affectedEntityName || item.affectedEntityName.toLowerCase().includes(filters.affectedEntityName.toLowerCase()))
+      && (!filters.affectedEntityId || item.affectedEntityId.toLowerCase().includes(filters.affectedEntityId.toLowerCase()))
+      && (!filters.from || new Date(item.performedAt) >= new Date(filters.from))
+      && (!filters.to || new Date(item.performedAt) <= new Date(filters.to))
+    );
+  });
   const start = Number(page) * Number(size);
   return {
     items: items.slice(start, start + Number(size)),

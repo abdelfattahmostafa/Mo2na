@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X, Clock3, Shield, UserRound } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import * as api from '../api';
 import DataTable from '../components/DataTable';
 import FormFeedback from '../components/FormFeedback';
 import { sanitizeAuditValues } from '../api/auditSafety';
+import { useAuth } from '../context/AuthContext';
 
 const actionTypes = [
   'PASSWORD_CHANGED', 'PASSWORD_RESET', 'USER_CREATED', 'USER_UPDATED',
@@ -13,6 +15,10 @@ const moduleLabels = { IDENTITY: 'Identity', STAFF: 'Staff' };
 const actionLabel = (value) => value.toLowerCase().split('_').map((part) => part[0].toUpperCase() + part.slice(1)).join(' ');
 const prettyKey = (value) => value.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase());
 const formatDate = (value) => new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+const resolveActorName = (actors, performedBy) => {
+  const match = actors.find((actor) => actor.employeeId === performedBy || String(actor.userId) === String(performedBy));
+  return match?.fullName || String(performedBy);
+};
 
 function DetailsModal({ record, actors, onClose, loading, error }) {
   if (!record && !loading && !error) return null;
@@ -28,7 +34,7 @@ function DetailsModal({ record, actors, onClose, loading, error }) {
           <div className="detail-meta">
             <div><span>Action</span><strong>{actionLabel(record.actionType)}</strong></div>
             <div><span>Time</span><strong>{formatDate(record.performedAt)}</strong></div>
-            <div><span>Performed by</span><strong>{record.performedBy == null ? <span className="system-badge"><Shield size={13} />System</span> : actors.find((actor) => actor.userId === record.performedBy)?.fullName || `User #${record.performedBy}`}</strong></div>
+            <div><span>Performed by</span><strong>{record.performedBy == null ? <span className="system-badge"><Shield size={13} />System</span> : resolveActorName(actors, record.performedBy)}</strong></div>
             <div><span>Entity</span><strong>{record.affectedEntityName} · {record.affectedEntityId}</strong></div>
           </div>
           <div className="diff-heading"><h3>Change summary</h3><span>Read-only</span></div>
@@ -52,6 +58,9 @@ function ValueList({ values, empty }) {
 }
 
 export default function AuditLogsPage() {
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') || '';
   const [actors, setActors] = useState([]);
   const [filters, setFilters] = useState({ performedBy: '', moduleName: '', actionType: '', affectedEntityName: '', affectedEntityId: '', from: '', to: '' });
   const [records, setRecords] = useState({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
@@ -65,10 +74,18 @@ export default function AuditLogsPage() {
   const dateRangeInvalid = Boolean(filters.from && filters.to && filters.from > filters.to);
 
   useEffect(() => {
+    setPage(0);
+  }, [urlQuery]);
+
+  useEffect(() => {
     api.listUsers({ page: 0, size: 100 })
-      .then((result) => setActors(result.items))
+      .then((result) => {
+        const list = result.items || [];
+        const hasCurrentUser = user && list.some((actor) => actor.userId === user.userId || actor.employeeId === user.employeeId);
+        setActors(user && !hasCurrentUser ? [user, ...list] : list);
+      })
       .catch((requestError) => setError(requestError.message));
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (dateRangeInvalid) {
@@ -82,6 +99,7 @@ export default function AuditLogsPage() {
     const query = {
       page,
       size: 20,
+      ...(urlQuery ? { search: urlQuery } : {}),
       ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value))
     };
     api.listAuditLogs(query).then((result) => {
@@ -92,7 +110,7 @@ export default function AuditLogsPage() {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [filters, page, dateRangeInvalid]);
+  }, [filters, page, urlQuery, dateRangeInvalid]);
 
   useEffect(() => {
     if (!selectedId) return undefined;
@@ -111,7 +129,7 @@ export default function AuditLogsPage() {
   }, [selectedId]);
 
   const actorOptions = useMemo(() => actors.map((actor) => ({
-    value: String(actor.userId),
+    value: actor.employeeId,
     label: `${actor.fullName} (${actor.employeeId})`
   })), [actors]);
 
@@ -122,7 +140,7 @@ export default function AuditLogsPage() {
 
   const columns = [
     { key: 'performedAt', label: 'Timestamp', sortable: false, render: (row) => <span className="timestamp-cell"><Clock3 size={14} />{formatDate(row.performedAt)}</span> },
-    { key: 'performedBy', label: 'Performed by', sortable: false, render: (row) => row.performedBy == null ? <span className="system-badge"><Shield size={13} />System</span> : <span className="actor-cell"><span className="tiny-avatar"><UserRound size={13} /></span>{actors.find((actor) => actor.userId === row.performedBy)?.fullName || `User #${row.performedBy}`}</span> },
+    { key: 'performedBy', label: 'Performed by', sortable: false, render: (row) => row.performedBy == null ? <span className="system-badge"><Shield size={13} />System</span> : <span className="actor-cell"><span className="tiny-avatar"><UserRound size={13} /></span>{resolveActorName(actors, row.performedBy)}</span> },
     { key: 'moduleName', label: 'Module', sortable: false, render: (row) => <span className={`module-chip module-${row.moduleName.toLowerCase()}`}>{moduleLabels[row.moduleName] || row.moduleName}</span> },
     { key: 'actionType', label: 'Action', sortable: false, render: (row) => <span className="action-name">{actionLabel(row.actionType)}</span> },
     { key: 'affectedEntityName', label: 'Affected entity', sortable: false },
@@ -138,7 +156,7 @@ export default function AuditLogsPage() {
       </div>
       <section className="audit-info-banner"><span className="audit-info-icon"><Shield size={17} /></span><div><strong>Accountability, built in</strong><p>Records are generated automatically for successful staff and identity actions. Passwords and tokens are never recorded.</p></div></section>
       <section className="filter-card">
-        <div className="filter-card-heading"><div><h2>Filter records</h2><p>Combine filters to narrow the history.</p></div><button className="text-button" onClick={() => { setFilters({ performedBy: '', moduleName: '', actionType: '', affectedEntityName: '', affectedEntityId: '', from: '', to: '' }); setPage(0); }}>Clear all</button></div>
+        <div className="filter-card-heading"><div><h2>Filter records</h2><p>Combine filters to narrow the history.</p></div><button className="text-button" onClick={() => { setFilters({ performedBy: '', moduleName: '', actionType: '', affectedEntityName: '', affectedEntityId: '', from: '', to: '' }); if (urlQuery) setSearchParams({}, { replace: true }); setPage(0); }}>Clear all</button></div>
         <div className="audit-filter-grid">
           <label><span>Actor</span><select value={filters.performedBy} onChange={(event) => updateFilter('performedBy', event.target.value)}><option value="">All actors</option>{actorOptions.map((actor) => <option key={actor.value} value={actor.value}>{actor.label}</option>)}</select></label>
           <label><span>Module</span><select value={filters.moduleName} onChange={(event) => updateFilter('moduleName', event.target.value)}><option value="">All modules</option><option value="IDENTITY">Identity</option><option value="STAFF">Staff</option></select></label>
