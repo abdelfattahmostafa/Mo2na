@@ -75,7 +75,7 @@ class AuditLogControllerWebMvcTest {
                 901L, "EMP-00001", "STAFF", "USER_CREATED", "User", "MGR-00001",
                 null, Map.of("role", "MANAGER"), Instant.parse("2026-11-28T14:30:00Z")
         );
-        when(auditLogService.listAuditLogs(anyInt(), anyInt(), any(), any(), any(), any(), any(), any(), any()))
+        when(auditLogService.listAuditLogs(anyInt(), anyInt(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(new AuditLogListResponse(List.of(item), 0, 20, 1L, 1));
         when(auditLogService.getAuditLogById(901L)).thenReturn(item);
 

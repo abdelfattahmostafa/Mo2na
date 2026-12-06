@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
@@ -37,6 +38,15 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     boolean existsByEmployeeId(String employeeId);
 
     Optional<User> findByEmployeeId(String employeeId);
+
+    @Query("""
+            select u.userId
+            from User u
+            where lower(u.employeeId) like :pattern escape '\\'
+               or lower(u.fullName) like :pattern escape '\\'
+               or lower(u.username) like :pattern escape '\\'
+            """)
+    List<Long> findIdsMatchingSearch(@Param("pattern") String pattern);
 
     /**
      * Counts all users with the given role.
