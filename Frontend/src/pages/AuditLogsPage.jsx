@@ -15,9 +15,9 @@ const moduleLabels = { IDENTITY: 'Identity', STAFF: 'Staff' };
 const actionLabel = (value) => value.toLowerCase().split('_').map((part) => part[0].toUpperCase() + part.slice(1)).join(' ');
 const prettyKey = (value) => value.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase());
 const formatDate = (value) => new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
-const resolveActorName = (actors, performedBy) => {
+const resolveActorEmployeeId = (actors, performedBy) => {
   const match = actors.find((actor) => actor.employeeId === performedBy || String(actor.userId) === String(performedBy));
-  return match?.fullName || String(performedBy);
+  return match?.employeeId || String(performedBy);
 };
 
 function DetailsModal({ record, actors, onClose, loading, error }) {
@@ -34,7 +34,7 @@ function DetailsModal({ record, actors, onClose, loading, error }) {
           <div className="detail-meta">
             <div><span>Action</span><strong>{actionLabel(record.actionType)}</strong></div>
             <div><span>Time</span><strong>{formatDate(record.performedAt)}</strong></div>
-            <div><span>Performed by</span><strong>{record.performedBy == null ? <span className="system-badge"><Shield size={13} />System</span> : resolveActorName(actors, record.performedBy)}</strong></div>
+            <div><span>Performed by</span><strong>{record.performedBy == null ? <span className="system-badge"><Shield size={13} />System</span> : resolveActorEmployeeId(actors, record.performedBy)}</strong></div>
             <div><span>Entity</span><strong>{record.affectedEntityName} · {record.affectedEntityId}</strong></div>
           </div>
           <div className="diff-heading"><h3>Change summary</h3><span>Read-only</span></div>
@@ -140,7 +140,7 @@ export default function AuditLogsPage() {
 
   const columns = [
     { key: 'performedAt', label: 'Timestamp', sortable: false, render: (row) => <span className="timestamp-cell"><Clock3 size={14} />{formatDate(row.performedAt)}</span> },
-    { key: 'performedBy', label: 'Performed by', sortable: false, render: (row) => row.performedBy == null ? <span className="system-badge"><Shield size={13} />System</span> : <span className="actor-cell"><span className="tiny-avatar"><UserRound size={13} /></span>{resolveActorName(actors, row.performedBy)}</span> },
+    { key: 'performedBy', label: 'Performed by', sortable: false, render: (row) => row.performedBy == null ? <span className="system-badge"><Shield size={13} />System</span> : <span className="actor-cell"><span className="tiny-avatar"><UserRound size={13} /></span>{resolveActorEmployeeId(actors, row.performedBy)}</span> },
     { key: 'moduleName', label: 'Module', sortable: false, render: (row) => <span className={`module-chip module-${row.moduleName.toLowerCase()}`}>{moduleLabels[row.moduleName] || row.moduleName}</span> },
     { key: 'actionType', label: 'Action', sortable: false, render: (row) => <span className="action-name">{actionLabel(row.actionType)}</span> },
     { key: 'affectedEntityName', label: 'Affected entity', sortable: false },
