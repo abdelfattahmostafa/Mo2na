@@ -56,17 +56,18 @@ function AccountForm({ initial, roles, onSubmit, onCancel, busy, error, submitLa
 export default function AccountsPage() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') || '';
   const [records, setRecords] = useState({ items: [], page: 0, size: 8, totalElements: 0, totalPages: 0, summary: null });
   const [listOptions, setListOptions] = useState({
     page: 0,
     size: 8,
-    search: searchParams.get('q') || '',
+    search: urlQuery,
     role: '',
     status: '',
     sort: 'createdAt',
     direction: 'desc'
   });
-  const [searchText, setSearchText] = useState(searchParams.get('q') || '');
+  const [searchText, setSearchText] = useState(urlQuery);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [formMode, setFormMode] = useState('');
@@ -89,6 +90,12 @@ export default function AccountsPage() {
     }
   }, [listOptions]);
 
+  useEffect(() => {
+    setSearchText(urlQuery);
+    setListOptions((current) => (
+      current.search === urlQuery ? current : { ...current, search: urlQuery, page: 0 }
+    ));
+  }, [urlQuery]);
   useEffect(() => { loadUsers(); }, [loadUsers]);
   useEffect(() => {
     if (searchText === listOptions.search) return undefined;

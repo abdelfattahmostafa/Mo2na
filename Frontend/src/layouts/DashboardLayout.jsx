@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell, ChevronDown, ClipboardList, LogOut, Search, Users } from 'lucide-react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import BrandMark from '../components/BrandMark';
@@ -14,11 +14,44 @@ export default function DashboardLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useState(new URLSearchParams(location.search).get('q') || '');
+  const searchInputRef = useRef(null);
   const [notifications, setNotifications] = useState([]);
   const [notificationError, setNotificationError] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const canManage = privilegedRoles.includes(user?.role);
+  const isAuditLogs = location.pathname.startsWith('/audit-logs');
+  const searchTargetPath = isAuditLogs ? '/audit-logs' : '/accounts';
   const unreadCount = notifications.filter((notification) => !notification.read).length;
+
+  useEffect(() => {
+    setQuery(new URLSearchParams(location.search).get('q') || '');
+  }, [location.search]);
+
+  useEffect(() => {
+    if (!canManage || (location.pathname !== '/accounts' && location.pathname !== '/audit-logs')) {
+      return undefined;
+    }
+    const currentParam = new URLSearchParams(location.search).get('q') || '';
+    const trimmed = query.trim();
+    if (trimmed === currentParam) return undefined;
+    const timer = window.setTimeout(() => {
+      navigate(`${searchTargetPath}${trimmed ? `?q=${encodeURIComponent(trimmed)}` : ''}`, { replace: true });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [canManage, location.pathname, location.search, navigate, query, searchTargetPath]);
+
+  useEffect(() => {
+    if (!canManage) return undefined;
+    function handleShortcut(event) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    }
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [canManage]);
 
   useEffect(() => {
     let active = true;
@@ -34,7 +67,8 @@ export default function DashboardLayout() {
 
   function submitSearch(event) {
     event.preventDefault();
-    navigate(`/accounts${query ? `?q=${encodeURIComponent(query)}` : ''}`);
+    const trimmed = query.trim();
+    navigate(`${searchTargetPath}${trimmed ? `?q=${encodeURIComponent(trimmed)}` : ''}`);
   }
 
   async function signOut() {
@@ -87,11 +121,19 @@ export default function DashboardLayout() {
       </aside>
       <div className="workspace">
         <header className="topbar">
-          <form className="global-search" onSubmit={submitSearch}>
-            <Search size={17} />
-            <input aria-label="Quick search" placeholder="Search accounts..." value={query} onChange={(event) => setQuery(event.target.value)} />
-            <kbd>⌘ K</kbd>
-          </form>
+          {canManage && (
+            <form className="global-search" onSubmit={submitSearch}>
+              <Search size={17} />
+              <input
+                ref={searchInputRef}
+                aria-label="Quick search"
+                placeholder={isAuditLogs ? 'Search audit logs...' : 'Search accounts...'}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <kbd>Ctrl K</kbd>
+            </form>
+          )}
           <div className="topbar-actions">
             <ThemeToggle />
             <div className="notification-menu">

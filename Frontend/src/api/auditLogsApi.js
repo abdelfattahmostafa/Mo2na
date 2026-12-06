@@ -14,8 +14,14 @@ export function validateAuditFilters(filters = {}) {
   if (!Number.isInteger(Number(size)) || Number(size) < 1 || Number(size) > 100) {
     throw new Error('Page size must be between 1 and 100.');
   }
-  if (performedBy && (!Number.isInteger(Number(performedBy)) || Number(performedBy) < 1)) {
-    throw new Error('Actor must be a valid user ID.');
+  if (performedBy !== undefined && performedBy !== null && String(performedBy).trim() !== '') {
+    const actorValue = String(performedBy).trim();
+    const numeric = Number(actorValue);
+    const isValidNumericId = /^\d+$/.test(actorValue) && Number.isInteger(numeric) && numeric >= 1;
+    const isValidEmployeeId = /^[A-Za-z0-9][A-Za-z0-9-]{1,63}$/.test(actorValue);
+    if (!isValidNumericId && !isValidEmployeeId) {
+      throw new Error('Actor must be a valid employee ID.');
+    }
   }
   if (moduleName && !allowedModules.has(moduleName)) {
     throw new Error('Module must be IDENTITY or STAFF.');
@@ -39,8 +45,10 @@ export async function listAuditLogs(filters = {}) {
   const params = new URLSearchParams();
   params.set('page', String(filters.page ?? 0));
   params.set('size', String(filters.size ?? 20));
-  ['performedBy', 'moduleName', 'actionType', 'affectedEntityName', 'affectedEntityId'].forEach((key) => {
-    if (filters[key] !== undefined && filters[key] !== '') params.set(key, String(filters[key]));
+  ['performedBy', 'moduleName', 'actionType', 'affectedEntityName', 'affectedEntityId', 'search'].forEach((key) => {
+    if (filters[key] !== undefined && String(filters[key]).trim() !== '') {
+      params.set(key, String(filters[key]).trim());
+    }
   });
   if (filters.from) params.set('from', toUtcBoundary(filters.from));
   if (filters.to) params.set('to', toUtcBoundary(filters.to, true));

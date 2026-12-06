@@ -138,12 +138,13 @@ test('audit filters are validated before sending and list requests use only GET'
     success: true,
     data: { items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }
   }));
-  await listAuditLogs({ page: 0, size: 20, performedBy: 2, moduleName: 'IDENTITY', from: '2026-12-01' });
+  await listAuditLogs({ page: 0, size: 20, performedBy: 'MGR-00002', moduleName: 'IDENTITY', from: '2026-12-01', search: 'abdo' });
 
   const [url, options] = global.fetch.mock.calls[0];
   expect(url).toContain('/api/audit-logs?');
-  expect(url).toContain('performedBy=2');
+  expect(url).toContain('performedBy=MGR-00002');
   expect(url).toContain('moduleName=IDENTITY');
+  expect(url).toContain('search=abdo');
   expect(url).toContain('from=2026-12-01T00%3A00%3A00.000Z');
   expect(options.method).toBe('GET');
 });
