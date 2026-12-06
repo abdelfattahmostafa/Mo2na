@@ -1,2 +1,2 @@
 # Mo2na
-A Food Waste Management System
+An AI powered Food Waste Management System
