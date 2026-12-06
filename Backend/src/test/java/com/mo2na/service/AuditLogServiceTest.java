@@ -216,4 +216,32 @@ class AuditLogServiceTest {
         assertEquals("CSH-00003", response.affectedEntityId());
         assertEquals("USER_DEACTIVATED", response.actionType());
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void listAuditLogsSupportsSearchAcrossEntitiesAndActors() {
+        User actor = User.builder().userId(12L).employeeId("MGR-00012").fullName("Abdo Abdo").build();
+        AuditLog entry = AuditLog.builder()
+                .auditLogId(902L)
+                .performedBy(12L)
+                .moduleName("STAFF")
+                .actionType("USER_CREATED")
+                .affectedEntityName("User")
+                .affectedEntityId("CSH-00004")
+                .performedAt(Instant.parse("2026-11-28T15:00:00Z"))
+                .build();
+
+        when(userRepository.findIdsMatchingSearch("%abdo%")).thenReturn(List.of(12L));
+        when(userRepository.findAllById(any())).thenReturn(List.of(actor));
+        when(auditLogRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(entry)));
+
+        AuditLogListResponse response = auditLogService.listAuditLogs(
+                0, 20, null, null, null, null, null, null, null, "abdo"
+        );
+
+        assertEquals(1, response.items().size());
+        assertEquals("MGR-00012", response.items().get(0).performedBy());
+        verify(userRepository).findIdsMatchingSearch("%abdo%");
+    }
 }

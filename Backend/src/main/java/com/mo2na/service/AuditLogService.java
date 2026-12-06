@@ -131,6 +131,25 @@ public class AuditLogService {
             Instant from,
             Instant to
     ) {
+        return listAuditLogs(
+                page, size, performedByEmployeeId, moduleName, actionType,
+                affectedEntityName, affectedEntityId, from, to, null
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public AuditLogListResponse listAuditLogs(
+            int page,
+            int size,
+            String performedByEmployeeId,
+            String moduleName,
+            String actionType,
+            String affectedEntityName,
+            String affectedEntityId,
+            Instant from,
+            Instant to,
+            String search
+    ) {
         if (page < 0) {
             throw ApiException.badRequest("INVALID_REQUEST", "Page index must be zero or greater.");
         }
@@ -150,8 +169,22 @@ public class AuditLogService {
             performedByUserId = actor.getUserId();
         }
 
+        List<Long> searchActorIds = List.of();
+        String searchPattern = null;
+        String searchActionPattern = null;
+        boolean matchSystemActor = false;
+        if (hasText(search)) {
+            String normalizedSearch = search.trim().toLowerCase(Locale.ROOT);
+            searchPattern = "%" + escapeLikePattern(normalizedSearch) + "%";
+            String normalizedAction = normalizedSearch.replaceAll("\\s+", "_");
+            searchActionPattern = "%" + escapeLikePattern(normalizedAction) + "%";
+            searchActorIds = userRepository.findIdsMatchingSearch(searchPattern);
+            matchSystemActor = "system".contains(normalizedSearch);
+        }
+
         Specification<AuditLog> spec = buildFilterSpecification(
-                performedByUserId, moduleName, actionType, affectedEntityName, affectedEntityId, from, to
+                performedByUserId, moduleName, actionType, affectedEntityName, affectedEntityId,
+                from, to, searchPattern, searchActionPattern, searchActorIds, matchSystemActor
         );
         Sort sort = Sort.by(Sort.Order.desc("performedAt"), Sort.Order.desc("auditLogId"));
         Pageable pageable = PageRequest.of(page, size, sort);
@@ -235,7 +268,11 @@ public class AuditLogService {
             String affectedEntityName,
             String affectedEntityId,
             Instant from,
-            Instant to
+            Instant to,
+            String searchPattern,
+            String searchActionPattern,
+            List<Long> searchActorIds,
+            boolean matchSystemActor
     ) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -260,8 +297,31 @@ public class AuditLogService {
             if (to != null) {
                 predicates.add(cb.lessThanOrEqualTo(root.get("performedAt"), to));
             }
+            if (searchPattern != null) {
+                List<Predicate> searchPredicates = new ArrayList<>();
+                searchPredicates.add(cb.like(cb.lower(root.get("moduleName")), searchPattern, '\\'));
+                searchPredicates.add(cb.like(cb.lower(root.get("actionType")), searchPattern, '\\'));
+                if (!searchPattern.equals(searchActionPattern)) {
+                    searchPredicates.add(cb.like(cb.lower(root.get("actionType")), searchActionPattern, '\\'));
+                }
+                searchPredicates.add(cb.like(cb.lower(root.get("affectedEntityName")), searchPattern, '\\'));
+                searchPredicates.add(cb.like(cb.lower(root.get("affectedEntityId")), searchPattern, '\\'));
+                if (searchActorIds != null && !searchActorIds.isEmpty()) {
+                    searchPredicates.add(root.get("performedBy").in(searchActorIds));
+                }
+                if (matchSystemActor) {
+                    searchPredicates.add(cb.isNull(root.get("performedBy")));
+                }
+                predicates.add(cb.or(searchPredicates.toArray(Predicate[]::new)));
+            }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
+    }
+
+    private static String escapeLikePattern(String value) {
+        return value.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     private static Long resolveAuthenticatedUserId() {

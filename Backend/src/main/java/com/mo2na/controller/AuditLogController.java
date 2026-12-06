@@ -38,12 +38,13 @@ public class AuditLogController {
             @RequestParam(required = false) String affectedEntityName,
             @RequestParam(required = false) String affectedEntityId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(required = false) String search
     ) {
         return ResponseEntity.ok(ApiResponse.ok(
                 auditLogService.listAuditLogs(
                         page, size, performedBy, moduleName, actionType,
-                        affectedEntityName, affectedEntityId, from, to
+                        affectedEntityName, affectedEntityId, from, to, search
                 )
         ));
     }
