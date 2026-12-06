@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as api from '../api';
 import { useMockApi } from '../api';
@@ -30,6 +30,8 @@ function persistSession(session) {
 
 export function AuthProvider({ children }) {
   const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
   const [session, setSession] = useState(readSession);
   const [authLoading, setAuthLoading] = useState(() => {
     const savedSession = readSession();
@@ -44,28 +46,53 @@ export function AuthProvider({ children }) {
     }
 
     let active = true;
-    api.getCurrentUser()
+    let unloading = false;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+
+    const handlePageUnload = () => {
+      unloading = true;
+      controller?.abort();
+    };
+
+    window.addEventListener('beforeunload', handlePageUnload);
+    window.addEventListener('pagehide', handlePageUnload);
+
+    api.getCurrentUser(controller ? { signal: controller.signal } : undefined)
       .then((user) => {
-        if (!active) return;
-        const nextSession = { ...savedSession, user };
+        if (!active || unloading) return;
+        const latestSession = readSession();
+        if (!latestSession?.accessToken) return;
+        const nextSession = { ...latestSession, user };
         persistSession(nextSession);
         setSession(nextSession);
       })
       .catch((error) => {
-        if (!active) return;
+        if (!active || unloading || error?.name === 'AbortError') return;
+        const isAuthFailure = (
+          error?.status === 401
+          || error?.code === 'UNAUTHORIZED'
+          || error?.code === 'UNAUTHENTICATED'
+          || error?.code === 'USER_NOT_FOUND'
+        );
+        if (!isAuthFailure) return;
         localStorage.removeItem(SESSION_KEY);
         setSession(null);
-        const sessionMessage = error.code === 'UNAUTHORIZED' || error.code === 'UNAUTHENTICATED'
-          ? 'Your session expired. Please sign in again.'
-          : `Unable to validate your session: ${error.message}`;
-        navigate('/login', { replace: true, state: { sessionMessage } });
+        const sessionMessage = error.code === 'USER_NOT_FOUND'
+          ? `Unable to validate your session: ${error.message}`
+          : 'Your session expired. Please sign in again.';
+        navigateRef.current('/login', { replace: true, state: { sessionMessage } });
       })
       .finally(() => {
-        if (active) setAuthLoading(false);
+        if (active && !unloading) setAuthLoading(false);
       });
 
-    return () => { active = false; };
-  }, [navigate]);
+    return () => {
+      active = false;
+      controller?.abort();
+      window.removeEventListener('beforeunload', handlePageUnload);
+      window.removeEventListener('pagehide', handlePageUnload);
+    };
+  }, []);
 
   useEffect(() => {
     function expireSession() {

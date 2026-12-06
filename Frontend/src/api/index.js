@@ -11,12 +11,12 @@ export async function login(credentials) {
   return { ...session, user: session.user };
 }
 
-export async function getCurrentUser() {
+export async function getCurrentUser(options) {
   if (useMockApi) {
     const stored = JSON.parse(localStorage.getItem('mouna.session.v1') || 'null');
     return stored?.user || null;
   }
-  return authApi.getCurrentUser();
+  return authApi.getCurrentUser(options);
 }
 
 export async function changePassword(userId, currentPassword, newPassword, confirmPassword) {

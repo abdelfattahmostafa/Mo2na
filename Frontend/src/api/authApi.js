@@ -8,8 +8,8 @@ export async function login({ username, employeeId, password }) {
   });
 }
 
-export function getCurrentUser() {
-  return request('/auth/me');
+export function getCurrentUser(options = {}) {
+  return request('/auth/me', options);
 }
 
 export function changePassword({ currentPassword, newPassword, confirmPassword }) {
