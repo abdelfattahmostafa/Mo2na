@@ -342,7 +342,8 @@ tbody tr:hover { background: #fcfdfc; }
 :root[data-theme='dark'] .timestamp-cell,
 :root[data-theme='dark'] .timestamp-cell svg,
 :root[data-theme='dark'] .actor-cell,
-:root[data-theme='dark'] td { color: #fff; }
+:root[data-theme='dark'] td,
+:root[data-theme='dark'] .credentials-list > div:not(.credential-secret) dd { color: #fff; }
 :root[data-theme='dark'] .table-state,
 :root[data-theme='dark'] .muted { color: #a2afa6; }
 :root[data-theme='dark'] .field-label,
