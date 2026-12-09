@@ -112,15 +112,20 @@ test('theme toggle switches to dark mode and persists the preference', async () 
   render(<ThemeProvider><ThemeTestControl /></ThemeProvider>);
 
   const brand = screen.getByRole('img', { name: "Mou'na" });
-  const logoImg = brand.querySelector('img');
+  const lightLogo = brand.querySelector('.brand-logo-light');
+  const darkLogo = brand.querySelector('.brand-logo-dark');
   expect(brand).not.toHaveClass('is-dark');
-  expect(logoImg.getAttribute('src')).toContain('mouna_logo_upscaled_4x.png');
+  expect(lightLogo.getAttribute('src')).toContain('mouna_logo_upscaled_4x.png');
+  expect(darkLogo.getAttribute('src')).toContain('Mou’na Dark Mode Logo.png');
+  expect(lightLogo).toHaveAttribute('aria-hidden', 'false');
+  expect(darkLogo).toHaveAttribute('aria-hidden', 'true');
 
   fireEvent.click(screen.getByRole('button', { name: 'light' }));
   await waitFor(() => {
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     expect(localStorage.getItem('mouna.theme.v1')).toBe('dark');
     expect(brand).toHaveClass('is-dark');
-    expect(logoImg.getAttribute('src')).toContain('Mou’na Dark Mode Logo.png');
+    expect(lightLogo).toHaveAttribute('aria-hidden', 'true');
+    expect(darkLogo).toHaveAttribute('aria-hidden', 'false');
   });
 });

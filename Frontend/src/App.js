@@ -8,6 +8,7 @@ import AuditLogsPage from './pages/AuditLogsPage';
 import ForcePasswordChangePage from './pages/ForcePasswordChangePage';
 import LoginPage from './pages/LoginPage';
 import { ThemeProvider } from './context/ThemeContext';
+import RouteProgressBar from './components/RouteProgressBar';
 import './App.css';
 
 const privilegedRoles = ['OWNER', 'MANAGER'];
@@ -31,21 +32,24 @@ function AccessDeniedPage() {
 
 function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route element={<ProtectedRoute />}>
-        <Route path="/change-password" element={<ForcePasswordChangePage />} />
-        <Route element={<DashboardLayout />}>
-          <Route index element={<Navigate to="/accounts" replace />} />
-          <Route element={<ProtectedRoute allowedRoles={privilegedRoles} />}>
-            <Route path="/accounts" element={<AccountsPage />} />
-            <Route path="/audit-logs" element={<AuditLogsPage />} />
+    <>
+      <RouteProgressBar />
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/change-password" element={<ForcePasswordChangePage />} />
+          <Route element={<DashboardLayout />}>
+            <Route index element={<Navigate to="/accounts" replace />} />
+            <Route element={<ProtectedRoute allowedRoles={privilegedRoles} />}>
+              <Route path="/accounts" element={<AccountsPage />} />
+              <Route path="/audit-logs" element={<AuditLogsPage />} />
+            </Route>
+            <Route path="/access-denied" element={<AccessDeniedPage />} />
           </Route>
-          <Route path="/access-denied" element={<AccessDeniedPage />} />
         </Route>
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   );
 }
 

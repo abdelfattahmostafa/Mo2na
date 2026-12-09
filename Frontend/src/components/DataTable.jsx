@@ -1,6 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Search } from 'lucide-react';
 
+function renderSkeletonCell(column, rowIndex, colIndex) {
+  if (column.key === 'fullName') {
+    return (
+      <div className="skeleton-person" aria-hidden="true">
+        <span className="skeleton-circle" />
+        <span className={`skeleton-bar ${rowIndex % 2 === 0 ? 'w-lg' : 'w-md'}`} />
+      </div>
+    );
+  }
+  if (['role', 'accountStatus', 'moduleName'].includes(column.key)) {
+    return <span className="skeleton-bar skeleton-pill" aria-hidden="true" />;
+  }
+  if (['actions', 'details'].includes(column.key)) {
+    return <span className="skeleton-bar skeleton-actions" aria-hidden="true" />;
+  }
+  const widths = ['w-sm', 'w-md', 'w-lg', 'w-md'];
+  const widthClass = widths[(rowIndex + colIndex) % widths.length];
+  return <span className={`skeleton-bar ${widthClass}`} aria-hidden="true" />;
+}
+
 export default function DataTable({
   columns,
   rows = [],
@@ -123,8 +143,21 @@ export default function DataTable({
               )}
             </th>
           ))}</tr></thead>
-          <tbody>
-            {loading && <tr><td className="table-state" colSpan={columns.length}><span className="spinner small" /> Loading records…</td></tr>}
+          <tbody aria-busy={loading}>
+            {loading && (
+              <>
+                <tr className="sr-only"><td colSpan={columns.length}>Loading records…</td></tr>
+                {Array.from({ length: Math.min(Math.max(pageSize, 1), 6) }, (_, rowIndex) => (
+                  <tr className="skeleton-row" key={`skeleton-${rowIndex}`} aria-hidden="true">
+                    {columns.map((column, colIndex) => (
+                      <td key={column.key} className={column.cellClassName || ''}>
+                        {renderSkeletonCell(column, rowIndex, colIndex)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </>
+            )}
             {!loading && error && <tr><td className="table-state error-text" colSpan={columns.length}>{error}</td></tr>}
             {!loading && !error && !visibleRows.length && <tr><td className="table-state" colSpan={columns.length}>{emptyMessage}</td></tr>}
             {!loading && !error && visibleRows.map((row, index) => (

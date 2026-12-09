@@ -115,6 +115,7 @@ export default function AccountsPage() {
   const active = records.summary?.active ?? '—';
   const deactivated = records.summary?.deactivated ?? '—';
   const pending = records.summary?.pending ?? '—';
+  const showMetricSkeleton = loading && records.summary == null && !loadError;
 
   const allowedCreateRoles = user.role === 'OWNER'
     ? roleOptions.filter((role) => role.value === 'MANAGER')
@@ -227,10 +228,10 @@ export default function AccountsPage() {
       </div>
       {toast && <div className="toast-message" role="status"><ShieldCheck size={16} />{toast}</div>}
       <section className="metric-grid" aria-label="Account summary">
-        <article className="metric-card metric-primary"><div className="metric-top"><span>Total staff accounts</span><Users size={18} /></div><strong>{total}</strong><small>Across all staff roles</small></article>
-        <article className="metric-card"><div className="metric-top"><span>Active accounts</span><span className="metric-icon green"><ShieldCheck size={18} /></span></div><strong>{active}</strong><small>Ready to sign in</small></article>
-        <article className="metric-card"><div className="metric-top"><span>Deactivated accounts</span><span className="metric-icon amber"><UserX size={18} /></span></div><strong>{deactivated}</strong><small>Access temporarily paused</small></article>
-        <article className="metric-card"><div className="metric-top"><span>First-time password change</span><span className="metric-icon blue"><KeyRound size={18} /></span></div><strong>{pending}</strong><small>Pending first sign-in setup</small></article>
+        <article className="metric-card metric-primary"><div className="metric-top"><span>Total staff accounts</span><Users size={18} /></div><strong>{showMetricSkeleton ? <span className="skeleton-kpi" aria-hidden="true" /> : total}</strong><small>Across all staff roles</small></article>
+        <article className="metric-card"><div className="metric-top"><span>Active accounts</span><span className="metric-icon green"><ShieldCheck size={18} /></span></div><strong>{showMetricSkeleton ? <span className="skeleton-kpi" aria-hidden="true" /> : active}</strong><small>Ready to sign in</small></article>
+        <article className="metric-card"><div className="metric-top"><span>Deactivated accounts</span><span className="metric-icon amber"><UserX size={18} /></span></div><strong>{showMetricSkeleton ? <span className="skeleton-kpi" aria-hidden="true" /> : deactivated}</strong><small>Access temporarily paused</small></article>
+        <article className="metric-card"><div className="metric-top"><span>First-time password change</span><span className="metric-icon blue"><KeyRound size={18} /></span></div><strong>{showMetricSkeleton ? <span className="skeleton-kpi" aria-hidden="true" /> : pending}</strong><small>Pending first sign-in setup</small></article>
       </section>
       <section className="section-title-row"><div><h2>Staff directory</h2><p>Review and manage team accounts.</p></div><span className="table-count">{total} staff members</span></section>
       <DataTable

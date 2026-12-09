@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, Clock3, Shield, UserRound } from 'lucide-react';
+import { Clock3, Download, RefreshCw, Shield, UserRound, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import * as api from '../api';
 import DataTable from '../components/DataTable';
@@ -19,6 +19,12 @@ const resolveActorEmployeeId = (actors, performedBy) => {
   const match = actors.find((actor) => actor.employeeId === performedBy || String(actor.userId) === String(performedBy));
   return match?.employeeId || String(performedBy);
 };
+
+function escapeCsvCell(value) {
+  const raw = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
 
 function DetailsModal({ record, actors, onClose, loading, error }) {
   if (!record && !loading && !error) return null;
@@ -65,6 +71,7 @@ export default function AuditLogsPage() {
   const [filters, setFilters] = useState({ performedBy: '', moduleName: '', actionType: '', affectedEntityName: '', affectedEntityId: '', from: '', to: '' });
   const [records, setRecords] = useState({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
   const [page, setPage] = useState(0);
+  const [refreshTick, setRefreshTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState(null);
@@ -110,7 +117,7 @@ export default function AuditLogsPage() {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [filters, page, urlQuery, dateRangeInvalid]);
+  }, [filters, page, urlQuery, dateRangeInvalid, refreshTick]);
 
   useEffect(() => {
     if (!selectedId) return undefined;
@@ -138,6 +145,32 @@ export default function AuditLogsPage() {
     setPage(0);
   }
 
+  function exportCsv() {
+    if (!records.items.length) return;
+    const headers = ['Audit ID', 'Timestamp', 'Performed By', 'Module', 'Action', 'Affected Entity', 'Entity ID'];
+    const lines = [
+      headers.map(escapeCsvCell).join(','),
+      ...records.items.map((row) => [
+        row.auditLogId,
+        row.performedAt,
+        row.performedBy == null ? 'System' : resolveActorEmployeeId(actors, row.performedBy),
+        moduleLabels[row.moduleName] || row.moduleName,
+        actionLabel(row.actionType),
+        row.affectedEntityName,
+        row.affectedEntityId
+      ].map(escapeCsvCell).join(','))
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `mouna-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   const columns = [
     { key: 'performedAt', label: 'Timestamp', sortable: false, render: (row) => <span className="timestamp-cell"><Clock3 size={14} />{formatDate(row.performedAt)}</span> },
     { key: 'performedBy', label: 'Performed by', sortable: false, render: (row) => row.performedBy == null ? <span className="system-badge"><Shield size={13} />System</span> : <span className="actor-cell"><span className="tiny-avatar"><UserRound size={13} /></span>{resolveActorEmployeeId(actors, row.performedBy)}</span> },
@@ -152,9 +185,31 @@ export default function AuditLogsPage() {
     <div className="page-stack">
       <div className="page-heading audit-heading">
         <div><div className="breadcrumb">Workspace <span>/</span> Governance</div><h1>Audit Log</h1><p>Immutable history of identity and staff account changes.</p></div>
-        <div className="read-only-label"><Shield size={15} /> Read only</div>
+        <div className="audit-heading-actions">
+          <span
+            className="read-only-label"
+            title="Records are generated automatically for successful staff and identity actions. Passwords and tokens are never recorded."
+          >
+            <Shield size={15} /> Read only · Secrets excluded
+          </span>
+          <button
+            className="button button-secondary audit-action-btn"
+            type="button"
+            onClick={() => setRefreshTick((tick) => tick + 1)}
+            disabled={loading}
+          >
+            <RefreshCw size={15} className={loading ? 'spin-icon' : ''} /> Refresh
+          </button>
+          <button
+            className="button button-secondary audit-action-btn"
+            type="button"
+            onClick={exportCsv}
+            disabled={loading || !records.items.length}
+          >
+            <Download size={15} /> Export CSV
+          </button>
+        </div>
       </div>
-      <section className="audit-info-banner"><span className="audit-info-icon"><Shield size={17} /></span><div><strong>Accountability, built in</strong><p>Records are generated automatically for successful staff and identity actions. Passwords and tokens are never recorded.</p></div></section>
       <section className="filter-card">
         <div className="filter-card-heading"><div><h2>Filter records</h2><p>Combine filters to narrow the history.</p></div><button className="text-button" onClick={() => { setFilters({ performedBy: '', moduleName: '', actionType: '', affectedEntityName: '', affectedEntityId: '', from: '', to: '' }); if (urlQuery) setSearchParams({}, { replace: true }); setPage(0); }}>Clear all</button></div>
         <div className="audit-filter-grid">
