@@ -1,9 +1,51 @@
 .brand-mark { position: relative; display: inline-grid; flex: 0 0 auto; align-items: center; overflow: hidden; }
-.brand-logo { grid-area: 1 / 1; display: block; width: auto; height: 62px; margin: -8px -21px -11px -21px; pointer-events: none; }
-.brand-logo-light { mix-blend-mode: multiply; opacity: 1; }
-.brand-logo-dark { mix-blend-mode: lighten; opacity: 0; }
-.brand-mark.is-dark .brand-logo-light { opacity: 0; }
-.brand-mark.is-dark .brand-logo-dark { opacity: 1; }
+.brand-mark.has-contour-glow { overflow: visible; }
+.brand-layer { grid-area: 1 / 1; position: relative; display: inline-block; margin: -8px -21px -11px -21px; }
+.brand-layer-light { opacity: 1; }
+.brand-layer-dark { opacity: 0; }
+.brand-mark.is-dark .brand-layer-light { opacity: 0; }
+.brand-mark.is-dark .brand-layer-dark { opacity: 1; }
+.brand-logo { display: block; width: auto; height: 62px; pointer-events: none; }
+.brand-logo-light { mix-blend-mode: multiply; }
+.brand-logo-dark { mix-blend-mode: lighten; }
+.brand-mark.has-contour-glow .brand-logo { clip-path: inset(6px 22px 8px 22px); }
+.brand-contour-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; opacity: 0; }
+.brand-contour-svg.is-active { opacity: 1; }
+.contour-beam { vector-effect: non-scaling-stroke; }
+.contour-beat-aura { stroke-width: 4.5px; opacity: 0; }
+.contour-beat-rim { stroke-width: 1.8px; opacity: 0; }
+.contour-beat-core { stroke-width: 1.05px; opacity: 0; }
+.brand-contour-light .contour-beat-aura { stroke: #16a34a; }
+.brand-contour-light .contour-beat-rim { stroke: #22d467; }
+.brand-contour-light .contour-beat-core { stroke: #dcffea; }
+.brand-contour-dark .contour-beat-aura { stroke: #1bc462; }
+.brand-contour-dark .contour-beat-rim { stroke: #4ef590; }
+.brand-contour-dark .contour-beat-core { stroke: #f2fff7; }
+.brand-contour-svg.is-active.is-pulsing .contour-beat-aura { animation: mouna-heartbeat-aura 1.8s ease-in-out 1 forwards; }
+.brand-contour-svg.is-active.is-pulsing .contour-beat-rim { animation: mouna-heartbeat-rim 1.8s ease-in-out 1 forwards; }
+.brand-contour-svg.is-active.is-pulsing .contour-beat-core { animation: mouna-heartbeat-core 1.8s ease-in-out 1 forwards; }
+.brand-contour-svg.is-active.is-pulsing .contour-hat .contour-beam { animation-delay: .1s; }
+@keyframes mouna-heartbeat-aura {
+  0%, 100% { opacity: 0; stroke-width: 4.5px; }
+  22% { opacity: .7; stroke-width: 8px; }
+  38% { opacity: .18; stroke-width: 5px; }
+  56% { opacity: .54; stroke-width: 7px; }
+  88% { opacity: .04; stroke-width: 4.5px; }
+}
+@keyframes mouna-heartbeat-rim {
+  0%, 100% { opacity: 0; stroke-width: 1.8px; }
+  22% { opacity: .94; stroke-width: 2.8px; }
+  38% { opacity: .28; stroke-width: 2px; }
+  56% { opacity: .78; stroke-width: 2.5px; }
+  88% { opacity: .06; stroke-width: 1.8px; }
+}
+@keyframes mouna-heartbeat-core {
+  0%, 100% { opacity: 0; }
+  22% { opacity: .95; }
+  38% { opacity: .15; }
+  56% { opacity: .74; }
+  84% { opacity: 0; }
+}
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 16px; border: 1px solid transparent; border-radius: 9px; font-size: 14px; font-weight: 700; transition: background .16s ease, box-shadow .16s ease, transform .16s ease; }
 .button:active { transform: translateY(1px); }
 .button-primary { background: var(--forest); color: #fff; box-shadow: 0 2px 4px #143f271c; }
@@ -29,7 +71,8 @@
 .login-card { display: grid; width: 100%; min-height: 100vh; grid-template-columns: 1fr 1fr; background: var(--white); }
 .login-form-panel { position: relative; display: flex; min-height: 100vh; flex-direction: column; padding: 30px clamp(28px, 4.5vw, 56px) 24px; border-right: 1px solid #edf0ee; }
 .login-brand-row { display: flex; align-items: center; justify-content: space-between; min-height: 58px; }
-.login-brand-row .brand-logo { height: 82px; margin: -10px -28px -14px -28px; }
+.login-brand-row .brand-layer { margin: -10px -28px -14px -28px; }
+.login-brand-row .brand-logo { height: 82px; }
 .login-brand-row .theme-toggle { width: 38px; height: 38px; border-radius: 10px; }
 .login-form-wrap { width: min(396px, 100%); margin: auto; padding: 20px 0 42px; }
 .login-intro { margin-bottom: 26px; }
@@ -498,7 +541,8 @@ tbody tr:hover { background: #fcfdfc; }
 .workspace-loader { display: grid; min-height: 100vh; padding: 24px; place-items: center; background: radial-gradient(circle at 75% 18%, #165b3314 0, transparent 42%), var(--canvas); animation: loader-fade-in .22s ease-out .08s backwards; }
 .workspace-loader-inner { display: grid; justify-items: center; gap: 16px; text-align: center; }
 .workspace-loader-brand { animation: loader-breathe 2.2s ease-in-out infinite; }
-.workspace-loader-brand .brand-logo { height: 84px; margin: -10px -28px -14px -28px; }
+.workspace-loader-brand .brand-layer { margin: -10px -28px -14px -28px; }
+.workspace-loader-brand .brand-logo { height: 84px; }
 .workspace-loader-track { position: relative; width: 164px; height: 3px; overflow: hidden; border-radius: 99px; background: #dfe8e2; }
 .workspace-loader-bar { position: absolute; inset: 0 auto 0 0; width: 42%; border-radius: inherit; background: linear-gradient(90deg, transparent, var(--forest), #439a62, transparent); animation: loader-sweep 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 .workspace-loader-text { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .1px; }
@@ -545,7 +589,8 @@ tbody tr:hover { background: #fcfdfc; }
   .login-card { min-height: 100vh; grid-template-columns: 1fr; border-radius: 0; }
   .login-form-panel { min-height: 100vh; padding: 24px 26px 18px; border-right: 0; }
   .login-brand-row { min-height: 50px; margin-bottom: 10px; }
-  .login-brand-row .brand-logo { height: 70px; margin: -9px -24px -12px -24px; }
+  .login-brand-row .brand-layer { margin: -9px -24px -12px -24px; }
+  .login-brand-row .brand-logo { height: 70px; }
   .login-form-wrap { padding: 24px 0 28px; }
   .login-visual { display: none; }
   .topbar { height: 61px; gap: 10px; padding: 0 14px 0 10px; }
@@ -578,7 +623,8 @@ tbody tr:hover { background: #fcfdfc; }
   .password-screen { padding: 20px 16px 35px; }
   .password-card { margin-top: 32px; padding: 28px 22px 22px; }
   .topbar { padding: 0 10px 0 8px; }
-  .topbar .brand-logo { height: 50px; margin: -6px -17px -9px -17px; }
+  .topbar .brand-layer { margin: -6px -17px -9px -17px; }
+  .topbar .brand-logo { height: 50px; }
   .global-search { flex: 1 1 auto; width: auto; min-width: 0; height: 34px; gap: 6px; padding: 0 8px; }
   .global-search input { font-size: 12px; }
   .topbar-actions { gap: 7px; }
@@ -624,4 +670,5 @@ tbody tr:hover { background: #fcfdfc; }
   .skeleton-bar,
   .skeleton-circle,
   .skeleton-kpi { animation: none; }
+  .brand-contour-svg { display: none; }
 }

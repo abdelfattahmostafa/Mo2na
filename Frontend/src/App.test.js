@@ -119,6 +119,7 @@ test('theme toggle switches to dark mode and persists the preference', async () 
   expect(darkLogo.getAttribute('src')).toContain('Mou’na Dark Mode Logo.png');
   expect(lightLogo).toHaveAttribute('aria-hidden', 'false');
   expect(darkLogo).toHaveAttribute('aria-hidden', 'true');
+  expect(brand.querySelector('.brand-contour-svg')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'light' }));
   await waitFor(() => {
@@ -127,5 +128,32 @@ test('theme toggle switches to dark mode and persists the preference', async () 
     expect(brand).toHaveClass('is-dark');
     expect(lightLogo).toHaveAttribute('aria-hidden', 'true');
     expect(darkLogo).toHaveAttribute('aria-hidden', 'false');
+  });
+});
+
+test('BrandMark renders animated symbol contour glow only when animateOutline is enabled', async () => {
+  function AnimatedBrandControl() {
+    const { toggleTheme } = useTheme();
+    return (
+      <>
+        <BrandMark animateOutline />
+        <button type="button" onClick={toggleTheme}>switch</button>
+      </>
+    );
+  }
+
+  render(<ThemeProvider><AnimatedBrandControl /></ThemeProvider>);
+
+  const brand = screen.getByRole('img', { name: "Mou'na" });
+  const lightContour = brand.querySelector('.brand-contour-light');
+  const darkContour = brand.querySelector('.brand-contour-dark');
+  expect(brand).toHaveClass('has-contour-glow');
+  expect(lightContour).toHaveClass('is-active');
+  expect(darkContour).not.toHaveClass('is-active');
+
+  fireEvent.click(screen.getByRole('button', { name: 'switch' }));
+  await waitFor(() => {
+    expect(lightContour).not.toHaveClass('is-active');
+    expect(darkContour).toHaveClass('is-active');
   });
 });

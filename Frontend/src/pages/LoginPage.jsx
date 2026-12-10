@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Eye, EyeOff, KeyRound, UserRound, UsersRound, ChevronDown, ArrowRight } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import BrandMark from '../components/BrandMark';
@@ -36,6 +36,15 @@ export default function LoginPage() {
   const [error, setError] = useState(location.state?.sessionMessage || '');
   const [busy, setBusy] = useState(false);
   const [showDemos, setShowDemos] = useState(false);
+  const [logoPulseKey, setLogoPulseKey] = useState(0);
+  const lastPulseAtRef = useRef(0);
+
+  function triggerLogoPulse() {
+    const now = Date.now();
+    if (now - lastPulseAtRef.current < 250) return;
+    lastPulseAtRef.current = now;
+    setLogoPulseKey((key) => key + 1);
+  }
 
   if (isAuthenticated) {
     return <Navigate to={user.mustChangePassword && user.role !== 'OWNER' ? '/change-password' : '/accounts'} replace />;
@@ -73,7 +82,7 @@ export default function LoginPage() {
     <main className="login-screen">
       <div className="login-card">
         <section className="login-form-panel">
-          <div className="login-brand-row"><BrandMark /><ThemeToggle /></div>
+          <div className="login-brand-row"><BrandMark animateOutline pulseKey={logoPulseKey} /><ThemeToggle /></div>
           <div className="login-form-wrap">
             <div className="login-intro">
               <span className="eyebrow">STAFF WORKSPACE</span>
@@ -84,17 +93,17 @@ export default function LoginPage() {
               <label className="field-label" htmlFor="username">Username</label>
               <div className="input-wrap">
                 <UserRound size={17} />
-                <input id="username" name="username" autoComplete="username" placeholder="Enter your username" value={form.username} onChange={(event) => update('username', event.target.value)} />
+                <input id="username" name="username" autoComplete="username" placeholder="Enter your username" value={form.username} onFocus={triggerLogoPulse} onClick={triggerLogoPulse} onChange={(event) => update('username', event.target.value)} />
               </div>
               <label className="field-label" htmlFor="employeeId">Employee ID</label>
               <div className="input-wrap">
                 <UsersRound size={17} />
-                <input id="employeeId" name="employeeId" autoComplete="username" placeholder="e.g. MGR-00002" value={form.employeeId} onChange={(event) => update('employeeId', event.target.value)} />
+                <input id="employeeId" name="employeeId" autoComplete="username" placeholder="e.g. MGR-00002" value={form.employeeId} onFocus={triggerLogoPulse} onClick={triggerLogoPulse} onChange={(event) => update('employeeId', event.target.value)} />
               </div>
               <label className="field-label" htmlFor="password">Password</label>
               <div className="input-wrap">
                 <KeyRound size={17} />
-                <input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={(event) => update('password', event.target.value)} />
+                <input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={form.password} onFocus={triggerLogoPulse} onClick={triggerLogoPulse} onChange={(event) => update('password', event.target.value)} />
                 <button className="input-action" type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
               </div>
               <FormFeedback className="login-error">{error}</FormFeedback>
