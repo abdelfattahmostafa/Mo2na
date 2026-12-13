@@ -13,7 +13,7 @@ if (typeof window !== 'undefined' && typeof Image === 'function') {
   });
 }
 
-export default function BrandMark({ inverse = false, animateOutline = false, pulseKey = 0 }) {
+export default function BrandMark({ inverse = false, animateOutline = false }) {
   const { theme } = useTheme();
   const useDarkLogo = inverse || theme === 'dark';
 
@@ -32,7 +32,7 @@ export default function BrandMark({ inverse = false, animateOutline = false, pul
           decoding="sync"
           loading="eager"
         />
-        {animateOutline && <LogoContourGlow tone="light" active={!useDarkLogo} pulseKey={pulseKey} />}
+        {animateOutline && <LogoContourGlow tone="light" active={!useDarkLogo} />}
       </span>
       <span className="brand-layer brand-layer-dark">
         <img
@@ -43,7 +43,7 @@ export default function BrandMark({ inverse = false, animateOutline = false, pul
           decoding="sync"
           loading="eager"
         />
-        {animateOutline && <LogoContourGlow tone="dark" active={useDarkLogo} pulseKey={pulseKey} />}
+        {animateOutline && <LogoContourGlow tone="dark" active={useDarkLogo} />}
       </span>
     </div>
   );

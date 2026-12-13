@@ -24,16 +24,15 @@ function ContourBeamGroup({ d, softFilterId, midFilterId, isChefHat = false }) {
   );
 }
 
-export default function LogoContourGlow({ tone = 'light', active = false, pulseKey = 0 }) {
+export default function LogoContourGlow({ tone = 'light', active = false }) {
   const uid = useId().replace(/:/g, '');
   const softFilterId = `mouna-soft-${tone}-${uid}`;
   const midFilterId = `mouna-mid-${tone}-${uid}`;
   const spec = CONTOURS[tone] || CONTOURS.light;
-  const isPulsing = pulseKey > 0;
 
   return (
     <svg
-      className={`brand-contour-svg brand-contour-${tone}${active ? ' is-active' : ''}${isPulsing ? ' is-pulsing' : ''}`}
+      className={`brand-contour-svg brand-contour-${tone}${active ? ' is-active' : ''}`}
       viewBox={spec.viewBox}
       preserveAspectRatio="none"
       aria-hidden="true"
@@ -46,10 +45,8 @@ export default function LogoContourGlow({ tone = 'light', active = false, pulseK
           <feGaussianBlur stdDeviation="2.1" />
         </filter>
       </defs>
-      <g key={pulseKey}>
-        <ContourBeamGroup d={spec.ribbon} softFilterId={softFilterId} midFilterId={midFilterId} />
-        <ContourBeamGroup d={spec.chefHat} softFilterId={softFilterId} midFilterId={midFilterId} isChefHat />
-      </g>
+      <ContourBeamGroup d={spec.ribbon} softFilterId={softFilterId} midFilterId={midFilterId} />
+      <ContourBeamGroup d={spec.chefHat} softFilterId={softFilterId} midFilterId={midFilterId} isChefHat />
     </svg>
   );
 }
