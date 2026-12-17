@@ -4,6 +4,8 @@ import com.mo2na.exceptions.ApiException;
 import com.mo2na.model.AccountStatus;
 import com.mo2na.model.Role;
 import com.mo2na.model.User;
+import com.mo2na.payload.CreateUserRequest;
+import com.mo2na.payload.CreateUserResponse;
 import com.mo2na.payload.UserListResponse;
 import com.mo2na.payload.UserListSummary;
 import com.mo2na.repositories.UserRepository;
@@ -23,6 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -166,6 +169,31 @@ class UserManagementServiceTest {
         assertEquals(0L, response.summary().deactivated());
         assertEquals(0L, response.summary().pending());
         assertTrue(response.items().isEmpty());
+    }
+
+    @Test
+    void createUserGeneratesInitialsUsernameAndIncrementsSequentiallyOnCollision() {
+        User ownerAnchor = sampleUser(1L, "OWN-00001", "owner", "System Owner", Role.OWNER, AccountStatus.ACTIVE, false);
+        when(userRepository.findFirstByRoleOrderByUserIdAsc(Role.OWNER)).thenReturn(Optional.of(ownerAnchor));
+        when(userRepository.countByRole(Role.MANAGER)).thenReturn(0L);
+        when(userRepository.existsByEmployeeId("MGR-00001")).thenReturn(false);
+        when(userRepository.existsByUsername("zk001")).thenReturn(true);
+        when(userRepository.existsByUsername("zk002")).thenReturn(false);
+        when(passwordEncoder.encode(any())).thenReturn("encoded-temp-password");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+            User u = invocation.getArgument(0);
+            u.setUserId(10L);
+            return u;
+        });
+
+        CreateUserResponse created = userManagementService.createUser(
+                1L, Role.OWNER, new CreateUserRequest("zeyad khaled salama", Role.MANAGER)
+        );
+
+        assertEquals("zk002", created.username());
+        assertEquals("MGR-00001", created.employeeId());
+        verify(userRepository).existsByUsername("zk001");
+        verify(userRepository).existsByUsername("zk002");
     }
 
     private User sampleUser(

@@ -50,7 +50,7 @@ import java.util.Set;
  * <p>For each new account the service auto-generates:
  * <ul>
  *   <li>a unique {@code employeeId}  — role-prefixed zero-padded counter</li>
- *   <li>a unique {@code username}    — full-name slug with numeric suffix on collision</li>
+ *   <li>a unique {@code username}    — first two name initials + 3-digit sequence ({@code zk001}, {@code zk002}, …)</li>
  *   <li>a {@code temporaryPassword}  — 12-char random alphanumeric (returned once, never stored plain)</li>
  * </ul>
  *
@@ -635,20 +635,18 @@ public class UserManagementService {
     // -------------------------------------------------------------------------
 
     /**
-     * Generates a unique username slug derived from the full name.
+     * Generates a unique initials-based username derived from the full name.
      *
-     * <p>If the base slug is already taken, a numeric suffix is appended
-     * ({@code "ahmed.mostafa.1"}, {@code "ahmed.mostafa.2"}, …) until a free slot is found.
+     * <p>For example, {@code "zeyad khaled salama"} starts at {@code "zk001"}, incrementing
+     * sequentially ({@code "zk002"}, {@code "zk003"}, …) whenever a slot is already taken.
      */
     private String generateUniqueUsername(String fullName, String employeeId) {
-        String baseUsername = UsernameGenerator.toBaseUsername(fullName, employeeId);
-        String candidate    = baseUsername;
-        int    suffix       = 1;
+        String prefix    = UsernameGenerator.toBaseUsername(fullName, employeeId);
+        int    sequence  = 1;
+        String candidate = UsernameGenerator.formatUsername(prefix, sequence);
 
         while (userRepository.existsByUsername(candidate)) {
-            String suffixText = "." + suffix++;
-            int baseLength = Math.min(baseUsername.length(), 100 - suffixText.length());
-            candidate = baseUsername.substring(0, baseLength).replaceAll("\\.+$", "") + suffixText;
+            candidate = UsernameGenerator.formatUsername(prefix, ++sequence);
         }
 
         return candidate;
