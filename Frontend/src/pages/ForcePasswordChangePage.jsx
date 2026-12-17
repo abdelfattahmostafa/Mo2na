@@ -6,9 +6,16 @@ import FormFeedback from '../components/FormFeedback';
 import ThemeToggle from '../components/ThemeToggle';
 import { useAuth } from '../context/AuthContext';
 
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_BYTES = 72;
+
+function utf8ByteLength(value) {
+  return typeof TextEncoder === 'function' ? new TextEncoder().encode(value).length : value.length;
+}
+
 function passwordScore(password) {
   return [
-    password.length >= 10,
+    password.length >= MIN_PASSWORD_LENGTH,
     /[a-z]/.test(password) && /[A-Z]/.test(password),
     /\d/.test(password),
     /[^A-Za-z0-9]/.test(password)
@@ -31,8 +38,15 @@ export default function ForcePasswordChangePage() {
 
   async function submit(event) {
     event.preventDefault();
-    if (!currentPassword || !password || !confirmation) return setError('Complete all fields before continuing.');
-    if (password.length < 10 || score < 3) return setError('Choose a stronger password with at least 10 characters, upper and lowercase letters, and a number or symbol.');
+    if (!currentPassword.trim() || !password.trim() || !confirmation.trim()) {
+      return setError('Complete all fields before continuing.');
+    }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return setError(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    }
+    if (password.length > MAX_PASSWORD_BYTES || utf8ByteLength(password) > MAX_PASSWORD_BYTES) {
+      return setError(`New password must not exceed ${MAX_PASSWORD_BYTES} characters.`);
+    }
     if (password !== confirmation) return setError('The new passwords do not match.');
     if (password === currentPassword) return setError('Your new password must be different from your temporary password.');
     setBusy(true);
@@ -65,10 +79,10 @@ export default function ForcePasswordChangePage() {
           <label className="field-label" htmlFor="currentPassword">Temporary password</label>
           <div className="input-wrap"><KeyRound size={17} /><input id="currentPassword" type={visible ? 'text' : 'password'} autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} placeholder="Enter your temporary password" /></div>
           <label className="field-label" htmlFor="newPassword">New password</label>
-          <div className="input-wrap"><KeyRound size={17} /><input id="newPassword" type={visible ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 10 characters" /><button className="input-action" type="button" onClick={() => setVisible((value) => !value)} aria-label={visible ? 'Hide passwords' : 'Show passwords'}>{visible ? <EyeOff size={17} /> : <Eye size={17} />}</button></div>
+          <div className="input-wrap"><KeyRound size={17} /><input id="newPassword" type={visible ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /><button className="input-action" type="button" onClick={() => setVisible((value) => !value)} aria-label={visible ? 'Hide passwords' : 'Show passwords'}>{visible ? <EyeOff size={17} /> : <Eye size={17} />}</button></div>
           <div className="strength-meter" aria-label={`Password strength ${score} out of 4`}>
             {[1, 2, 3, 4].map((part) => <span className={score >= part ? 'filled' : ''} key={part} />)}
-            <small>{!password ? 'Use 10+ characters' : score >= 3 ? 'Good strength' : 'Add variety for a stronger password'}</small>
+            <small>{!password ? 'Use 8+ characters' : password.length < MIN_PASSWORD_LENGTH ? 'At least 8 characters required' : score >= 3 ? 'Good strength' : 'Meets minimum — add variety to strengthen'}</small>
           </div>
           <label className="field-label" htmlFor="confirmPassword">Confirm new password</label>
           <div className="input-wrap"><ShieldCheck size={17} /><input id="confirmPassword" type={visible ? 'text' : 'password'} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder="Re-enter your new password" /></div>
