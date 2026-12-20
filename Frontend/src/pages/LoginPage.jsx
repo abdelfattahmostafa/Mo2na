@@ -371,7 +371,8 @@ export default function LoginPage() {
         <aside className="login-visual">
           <div className="visual-copy">
             <span className="quote-mark">“</span>
-            <h2>Every ingredient has a story. Let’s make sure none of it goes to waste.</h2>
+            <h2>Every ingredient has a story.<br></br>
+              Let’s make sure none of it goes to waste.</h2>
           </div>
           <HospitalityIllustration />
         </aside>
