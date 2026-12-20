@@ -69,13 +69,13 @@ public class AuthService {
 
         Instant now = Instant.now();
         if (user.getLockoutUntil() != null && now.isBefore(user.getLockoutUntil())) {
-            // Perform BCrypt before responding so lockout state does not reveal a valid account.
+            // Perform BCrypt before responding so lockout check latency remains consistent.
             if (passwordTooLong) {
                 passwordEncoder.matches("constant-time-login-check-value", dummyPasswordHash);
             } else {
                 passwordEncoder.matches(request.password(), user.getPasswordHash());
             }
-            throw ApiException.unauthorized("INVALID_CREDENTIALS", "Invalid credentials.");
+            throw ApiException.locked(Math.max(1L, Duration.between(now, user.getLockoutUntil()).getSeconds()));
         }
         if (user.getLockoutUntil() != null) {
             user.setFailedLoginAttempts(0);
