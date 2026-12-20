@@ -66,8 +66,8 @@ function HospitalityIllustration() {
       </defs>
 
       {/* Warm pendant light cones (active in dark mode only) */}
-      <polygon className="art-lamp-cone" points="168,58 98,228 238,228" fill={`url(#${lampGlowId})`} />
-      <polygon className="art-lamp-cone" points="372,58 302,228 442,228" fill={`url(#${lampGlowId})`} />
+      <polygon className="art-lamp-cone" points="168,49 98,228 238,228" fill={`url(#${lampGlowId})`} />
+      <polygon className="art-lamp-cone" points="372,49 302,228 442,228" fill={`url(#${lampGlowId})`} />
 
       {/* Pantry shelf & brackets */}
       <path d="M98 134v16M442 134v16" className="art-line" />
@@ -98,14 +98,14 @@ function HospitalityIllustration() {
       <rect x="423" y="89" width="18" height="5" rx="2" className="art-brass" />
 
       {/* Suspended brass pendant lamps */}
-      <path d="M168 8v28M372 8v28" className="art-line" />
-      <circle cx="168" cy="59" r="5" className="art-lamp-bulb" />
-      <path d="M140 58c0-17 56-17 56 0Z" className="art-shelf" />
-      <path d="M140 58h56" className="art-lamp-rim" />
+      <path d="M168 8v28.5M372 8v28.5" className="art-line" />
+      <circle cx="168" cy="50" r="5" className="art-lamp-bulb" />
+      <path d="M140 49c0-17 56-17 56 0Z" className="art-shelf" />
+      <path d="M140 49h56" className="art-lamp-rim" />
 
-      <circle cx="372" cy="59" r="5" className="art-lamp-bulb" />
-      <path d="M344 58c0-17 56-17 56 0Z" className="art-shelf" />
-      <path d="M344 58h56" className="art-lamp-rim" />
+      <circle cx="372" cy="50" r="5" className="art-lamp-bulb" />
+      <path d="M344 49c0-17 56-17 56 0Z" className="art-shelf" />
+      <path d="M344 49h56" className="art-lamp-rim" />
 
       {/* Gentle rising warm steam above chef's cloche */}
       <path d="M252 172c-4-9 5-15 1-24" className="art-steam art-steam-1" />
