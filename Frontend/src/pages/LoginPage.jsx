@@ -303,7 +303,7 @@ export default function LoginPage() {
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}
-                  placeholder="e.g. MGR-00002"
+                  placeholder="e.g. MGR-00000"
                   style={form.employeeId ? { textTransform: 'uppercase' } : undefined}
                   value={form.employeeId}
                   onChange={(event) => update('employeeId', event.target.value)}
