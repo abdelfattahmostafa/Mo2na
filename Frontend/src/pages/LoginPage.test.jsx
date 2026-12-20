@@ -33,7 +33,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('normalizes Employee ID to uppercase without spaces and submits normalized credentials', async () => {
+test('preserves caret position during mid-string Employee ID edits and normalizes on blur and submit', async () => {
   mockLogin.mockResolvedValueOnce({ userId: 2, role: 'MANAGER', mustChangePassword: false });
   render(<LoginPage />);
 
@@ -44,12 +44,26 @@ test('normalizes Employee ID to uppercase without spaces and submits normalized 
   expect(usernameInput).toHaveAttribute('placeholder', 'e.g. ab001');
   expect(screen.getByRole('img', { name: 'Illustration of a chef kitchen pass and pantry' })).toBeInTheDocument();
 
+  // Mid-string edit: start with MGR-00001, delete G after M, type lowercase 'g' then 'r' in the middle
+  fireEvent.change(employeeIdInput, { target: { value: 'MGR-00001' } });
+  employeeIdInput.setSelectionRange(1, 2);
+  fireEvent.change(employeeIdInput, { target: { value: 'MR-00001', selectionStart: 1, selectionEnd: 1 } });
+  employeeIdInput.setSelectionRange(1, 1);
+  fireEvent.change(employeeIdInput, { target: { value: 'MgR-00001', selectionStart: 2, selectionEnd: 2 } });
+  expect(employeeIdInput).toHaveValue('MgR-00001');
+  expect(employeeIdInput.selectionStart).toBe(2);
+  fireEvent.change(employeeIdInput, { target: { value: 'MgrR-00001', selectionStart: 3, selectionEnd: 3 } });
+  expect(employeeIdInput).toHaveValue('MgrR-00001');
+  expect(employeeIdInput.selectionStart).toBe(3);
+
   fireEvent.change(usernameInput, { target: { value: '  ZK001  ' } });
   fireEvent.change(employeeIdInput, { target: { value: ' mgr-00002 ' } });
+  fireEvent.blur(employeeIdInput);
+  expect(employeeIdInput).toHaveValue('MGR-00002');
   fireEvent.change(passwordInput, { target: { value: 'Secret123!' } });
 
-  expect(employeeIdInput).toHaveValue('MGR-00002');
-
+  // Also ensure submit normalizes even if spaces/lowercase were typed without blurring
+  fireEvent.change(employeeIdInput, { target: { value: ' mgr - 00002 ' } });
   fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
   await waitFor(() => {

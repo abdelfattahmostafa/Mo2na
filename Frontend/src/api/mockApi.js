@@ -145,7 +145,10 @@ export async function changePassword(userId, currentPassword, newPassword) {
   await wait();
   const user = getUser(userId);
   if (state.passwords[user.username] !== currentPassword) {
-    fail('INVALID_PASSWORD', 'Your current password is incorrect.');
+    fail('INVALID_CURRENT_PASSWORD', 'Current password is incorrect.');
+  }
+  if (newPassword === currentPassword) {
+    fail('PASSWORD_REUSE', 'New password must be different from your current password.');
   }
   state.passwords[user.username] = newPassword;
   user.mustChangePassword = false;

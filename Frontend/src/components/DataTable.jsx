@@ -41,6 +41,10 @@ export default function DataTable({
   onSort,
   searchValue,
   onSearchChange,
+  searchInputRef,
+  searchShortcut = '',
+  toolbar = null,
+  getRowClassName,
   serverSide = false
 }) {
   const [localQuery, setLocalQuery] = useState(initialQuery);
@@ -105,32 +109,37 @@ export default function DataTable({
     else setLocalPage(nextPage);
   }
 
+  const hasDefaultToolbar = showSearch || filters.length > 0;
+
   return (
     <div className="table-card">
-      <div className="table-toolbar">
-        {showSearch && <label className="table-search">
-          <Search size={17} />
-          <input value={query} onChange={(event) => {
-            if (onSearchChange) onSearchChange(event.target.value);
-            else setLocalQuery(event.target.value);
-            setLocalPage(0);
-          }} placeholder={searchPlaceholder} />
-        </label>}
-        <div className="table-filters">
-          {filters.map((filter) => (
-            <label className="filter-select" key={filter.key}>
-              <span className="sr-only">{filter.label}</span>
-              <select value={filter.value || ''} onChange={(event) => { filter.onChange(event.target.value); setLocalPage(0); }}>
-                <option value="">{filter.label}: All</option>
-                {filter.options.map((option) => (
-                  <option value={option.value} key={option.value}>{option.label}</option>
-                ))}
-              </select>
-              <ChevronDown size={14} />
-            </label>
-          ))}
+      {toolbar || (hasDefaultToolbar && (
+        <div className="table-toolbar">
+          {showSearch && <label className="table-search">
+            <Search size={17} />
+            <input ref={searchInputRef} value={query} onChange={(event) => {
+              if (onSearchChange) onSearchChange(event.target.value);
+              else setLocalQuery(event.target.value);
+              setLocalPage(0);
+            }} placeholder={searchPlaceholder} />
+            {searchShortcut && <kbd className="table-search-kbd">{searchShortcut}</kbd>}
+          </label>}
+          <div className="table-filters">
+            {filters.map((filter) => (
+              <label className="filter-select" key={filter.key}>
+                <span className="sr-only">{filter.label}</span>
+                <select value={filter.value || ''} onChange={(event) => { filter.onChange(event.target.value); setLocalPage(0); }}>
+                  <option value="">{filter.label}: All</option>
+                  {filter.options.map((option) => (
+                    <option value={option.value} key={option.value}>{option.label}</option>
+                  ))}
+                </select>
+                <ChevronDown size={14} />
+              </label>
+            ))}
+          </div>
         </div>
-      </div>
+      ))}
       <div className="table-scroll">
         <table>
           <thead><tr>{columns.map((column) => (
@@ -161,7 +170,7 @@ export default function DataTable({
             {!loading && error && <tr><td className="table-state error-text" colSpan={columns.length}>{error}</td></tr>}
             {!loading && !error && !visibleRows.length && <tr><td className="table-state" colSpan={columns.length}>{emptyMessage}</td></tr>}
             {!loading && !error && visibleRows.map((row, index) => (
-              <tr key={row.userId ?? row.auditLogId ?? row.id ?? index}>
+              <tr key={row.userId ?? row.auditLogId ?? row.id ?? index} className={getRowClassName ? getRowClassName(row) : undefined}>
                 {columns.map((column) => (
                   <td key={column.key} className={column.cellClassName || ''}>
                     {column.render ? column.render(row) : row[column.key] ?? '—'}

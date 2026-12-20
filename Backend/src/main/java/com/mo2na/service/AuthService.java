@@ -200,7 +200,7 @@ public class AuthService {
             throw ApiException.badRequest("PASSWORD_MISMATCH", "New password and confirmation do not match.");
         }
         if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
-            throw ApiException.badRequest("PASSWORD_REUSE", "New password must differ from the current password.");
+            throw ApiException.badRequest("PASSWORD_REUSE", "New password must be different from your current password.");
         }
 
         boolean previousMustChangePassword = user.isMustChangePassword();
@@ -213,6 +213,8 @@ public class AuthService {
         userRepository.save(user);
 
         refreshTokenService.revokeAllForUser(currentUserId);
+        String accessToken = jwtService.generateAccessToken(user);
+        String refreshToken = refreshTokenService.issueToken(user);
         auditLogService.record(
                 currentUserId,
                 AuditModule.IDENTITY,
@@ -223,7 +225,14 @@ public class AuthService {
                 Map.of("mustChangePassword", false)
         );
 
-        return new ChangePasswordResponse("Password changed successfully.", false);
+        return new ChangePasswordResponse(
+                "Password changed successfully.",
+                false,
+                accessToken,
+                refreshToken,
+                "Bearer",
+                jwtService.getExpirationSeconds()
+        );
     }
 
 }

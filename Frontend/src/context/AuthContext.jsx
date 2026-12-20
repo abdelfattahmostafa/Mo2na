@@ -133,7 +133,12 @@ export function AuthProvider({ children }) {
       confirmPassword
     );
     const user = { ...session.user, mustChangePassword: result.mustChangePassword ?? false };
-    const nextSession = { ...session, user };
+    const nextSession = {
+      ...session,
+      user,
+      ...(result.accessToken ? { accessToken: result.accessToken } : {}),
+      ...(result.refreshToken ? { refreshToken: result.refreshToken } : {})
+    };
     persistSession(nextSession);
     setSession(nextSession);
     return user;

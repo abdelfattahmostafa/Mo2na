@@ -190,12 +190,16 @@ export default function LoginPage() {
     return <Navigate to={user.mustChangePassword && user.role !== 'OWNER' ? '/change-password' : '/accounts'} replace />;
   }
 
+  function normalizeEmployeeId(value) {
+    return value.replace(/\s+/g, '').toUpperCase();
+  }
+
   function syncLockoutForInputs(nextForm) {
     const stored = readStoredLockout();
     if (
       stored
       && nextForm.username.trim().toLowerCase() === stored.username
-      && nextForm.employeeId.trim().toUpperCase() === stored.employeeId
+      && normalizeEmployeeId(nextForm.employeeId) === stored.employeeId
     ) {
       setLockoutSeconds(stored.remaining);
     } else {
@@ -204,10 +208,7 @@ export default function LoginPage() {
   }
 
   function update(field, value) {
-    const nextValue = field === 'employeeId'
-      ? value.toUpperCase().replace(/\s+/g, '')
-      : value;
-    const nextForm = { ...form, [field]: nextValue };
+    const nextForm = { ...form, [field]: value };
     setForm(nextForm);
     setError('');
     if (field === 'username' || field === 'employeeId') {
@@ -225,7 +226,7 @@ export default function LoginPage() {
     event.preventDefault();
     if (isLocked) return;
     const normalizedUsername = form.username.trim().toLowerCase();
-    const normalizedEmployeeId = form.employeeId.trim().toUpperCase();
+    const normalizedEmployeeId = normalizeEmployeeId(form.employeeId);
     if (!normalizedUsername || !normalizedEmployeeId || !form.password) {
       setError('Enter your username, employee ID, and password to continue.');
       return;
@@ -303,8 +304,10 @@ export default function LoginPage() {
                   autoCapitalize="characters"
                   spellCheck={false}
                   placeholder="e.g. MGR-00002"
+                  style={form.employeeId ? { textTransform: 'uppercase' } : undefined}
                   value={form.employeeId}
                   onChange={(event) => update('employeeId', event.target.value)}
+                  onBlur={() => setForm((current) => ({ ...current, employeeId: normalizeEmployeeId(current.employeeId) }))}
                 />
               </div>
               <div className="field-label-row">

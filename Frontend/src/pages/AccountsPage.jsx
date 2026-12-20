@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, KeyRound, Pencil, Plus, RotateCcw, ShieldCheck, Trash2, Users, UserX } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import * as api from '../api';
@@ -68,6 +68,9 @@ export default function AccountsPage() {
     direction: 'desc'
   });
   const [searchText, setSearchText] = useState(urlQuery);
+  const [userSorted, setUserSorted] = useState(false);
+  const [deletedCount, setDeletedCount] = useState(0);
+  const searchInputRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [formMode, setFormMode] = useState('');
@@ -82,7 +85,12 @@ export default function AccountsPage() {
     setLoading(true);
     setLoadError('');
     try {
-      setRecords(await api.listUsers(options));
+      const result = await api.listUsers(options);
+      setRecords(result);
+      if (!options.search && !options.role && !options.status && result.summary != null) {
+        const nonDeleted = Number(result.summary.active || 0) + Number(result.summary.deactivated || 0);
+        setDeletedCount(Math.max(0, Number(result.totalElements || 0) - nonDeleted));
+      }
     } catch (error) {
       setLoadError(error.message);
     } finally {
@@ -109,12 +117,40 @@ export default function AccountsPage() {
     const timer = window.setTimeout(() => setToast(''), 3500);
     return () => window.clearTimeout(timer);
   }, [toast]);
+  useEffect(() => {
+    function handleSearchShortcut(event) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    }
+    window.addEventListener('keydown', handleSearchShortcut);
+    return () => window.removeEventListener('keydown', handleSearchShortcut);
+  }, []);
 
-  const rows = records.items;
-  const total = records.totalElements;
+  const rows = useMemo(() => {
+    const items = records.items || [];
+    if (listOptions.status || userSorted) return items;
+    const activeOrPaused = [];
+    const softDeleted = [];
+    items.forEach((row) => {
+      if (row.accountStatus === 'DELETED') softDeleted.push(row);
+      else activeOrPaused.push(row);
+    });
+    return [...activeOrPaused, ...softDeleted];
+  }, [records.items, listOptions.status, userSorted]);
+
+  const directoryTotal = records.totalElements;
   const active = records.summary?.active ?? '—';
   const deactivated = records.summary?.deactivated ?? '—';
   const pending = records.summary?.pending ?? '—';
+  const totalStaffAccounts = records.summary != null
+    ? Number(records.summary.active || 0) + Number(records.summary.deactivated || 0)
+    : directoryTotal;
+  const totalSubtitle = deletedCount > 0
+    ? `Active & paused · excludes ${deletedCount} deleted`
+    : 'Across all active & paused roles';
   const showMetricSkeleton = loading && records.summary == null && !loadError;
 
   const allowedCreateRoles = user.role === 'OWNER'
@@ -194,7 +230,12 @@ export default function AccountsPage() {
     { key: 'username', label: 'Username', render: (row) => <span className="muted">@{row.username}</span> },
     { key: 'role', label: 'Role', render: (row) => <span className={`role-chip role-${row.role.toLowerCase()}`}>{roleLabels[row.role]}</span> },
     { key: 'accountStatus', label: 'Status', render: (row) => <span className={`status-chip status-${row.accountStatus.toLowerCase()}`}><i />{statusLabels[row.accountStatus]}</span> },
-    { key: 'mustChangePassword', label: 'First login', render: (row) => row.mustChangePassword ? <span className="first-login pending">Password pending</span> : <span className="first-login complete"><ShieldCheck size={14} /> Complete</span> },
+    { key: 'mustChangePassword', label: 'First login', render: (row) => {
+      if (row.accountStatus === 'DELETED') return <span className="muted" aria-label="Not applicable">—</span>;
+      return row.mustChangePassword
+        ? <span className="first-login pending">Password pending</span>
+        : <span className="first-login complete"><ShieldCheck size={14} /> Complete</span>;
+    } },
     { key: 'createdAt', label: 'Created', render: (row) => dateLabel(row.createdAt) },
     { key: 'actions', label: 'Actions', sortable: false, className: 'actions-head', render: (row) => {
       const managedRole = user.role === 'OWNER'
@@ -203,11 +244,16 @@ export default function AccountsPage() {
       const canManageAccount = managedRole && row.userId !== user.userId;
       return (
       <div className="row-actions">
-        {row.accountStatus !== 'DELETED' && canManageAccount && <button className="icon-button" onClick={() => openEdit(row)} title="Edit account" aria-label={`Edit ${row.fullName}`}><Pencil size={15} /></button>}
-        {row.accountStatus !== 'DELETED' && canManageAccount && <button className="icon-button" onClick={() => setConfirmation({ type: 'reset', account: row })} title="Reset password" aria-label={`Reset password for ${row.fullName}`}><RotateCcw size={15} /></button>}
-        {row.accountStatus !== 'DELETED' && canManageAccount && <button className="icon-button" onClick={() => setConfirmation({ type: 'status', account: row })} title={row.accountStatus === 'ACTIVE' ? 'Deactivate' : 'Reactivate'} aria-label={`${row.accountStatus === 'ACTIVE' ? 'Deactivate' : 'Reactivate'} ${row.fullName}`}><UserX size={15} /></button>}
-        {row.accountStatus !== 'DELETED' && canManageAccount && <button className="icon-button danger-hover" onClick={() => setConfirmation({ type: 'delete', account: row })} title="Soft delete" aria-label={`Delete ${row.fullName}`}><Trash2 size={15} /></button>}
-        {row.accountStatus === 'DELETED' && <span className="muted">Deleted</span>}
+        {row.accountStatus !== 'DELETED' && canManageAccount && (
+          <>
+            <button className="icon-button row-action-btn" onClick={() => openEdit(row)} title="Edit" aria-label={`Edit ${row.fullName}`}><Pencil size={15} /></button>
+            <button className="icon-button row-action-btn" onClick={() => setConfirmation({ type: 'reset', account: row })} title="Reset password" aria-label={`Reset password for ${row.fullName}`}><RotateCcw size={15} /></button>
+            <button className="icon-button row-action-btn" onClick={() => setConfirmation({ type: 'status', account: row })} title={row.accountStatus === 'ACTIVE' ? 'Deactivate' : 'Reactivate'} aria-label={`${row.accountStatus === 'ACTIVE' ? 'Deactivate' : 'Reactivate'} ${row.fullName}`}><UserX size={15} /></button>
+            <span className="row-actions-divider" aria-hidden="true" />
+            <button className="icon-button row-action-btn danger-hover" onClick={() => setConfirmation({ type: 'delete', account: row })} title="Delete" aria-label={`Delete ${row.fullName}`}><Trash2 size={15} /></button>
+          </>
+        )}
+        {row.accountStatus === 'DELETED' && <span className="muted" aria-label="No actions available">—</span>}
         {row.accountStatus !== 'DELETED' && !canManageAccount && <span className="muted">—</span>}
       </div>
     ); } }
@@ -221,19 +267,19 @@ export default function AccountsPage() {
   const editInitial = selected ? { ...selected, role: selected.role } : createInitial;
 
   return (
-    <div className="page-stack">
+    <div className="page-stack accounts-page">
       <div className="page-heading">
-        <div><div className="breadcrumb">Workspace <span>/</span> Staff</div><h1>Accounts</h1><p>Manage your team’s access, roles, and account status.</p></div>
-        <button className="button button-primary" onClick={openCreate}><Plus size={18} /> Create Account</button>
+        <div><h1>Accounts</h1><p>Manage your team’s access, roles, and account status.</p></div>
+        <button className="button button-primary accounts-create-btn" onClick={openCreate}><Plus size={18} /> Create Account</button>
       </div>
       {toast && <div className="toast-message" role="status"><ShieldCheck size={16} />{toast}</div>}
       <section className="metric-grid" aria-label="Account summary">
-        <article className="metric-card metric-primary"><div className="metric-top"><span>Total staff accounts</span><Users size={18} /></div><strong>{showMetricSkeleton ? <span className="skeleton-kpi" aria-hidden="true" /> : total}</strong><small>Across all staff roles</small></article>
+        <article className="metric-card metric-lead"><div className="metric-top"><span>Total staff accounts</span><span className="metric-icon emerald"><Users size={18} /></span></div><strong>{showMetricSkeleton ? <span className="skeleton-kpi" aria-hidden="true" /> : totalStaffAccounts}</strong><small>{totalSubtitle}</small></article>
         <article className="metric-card"><div className="metric-top"><span>Active accounts</span><span className="metric-icon green"><ShieldCheck size={18} /></span></div><strong>{showMetricSkeleton ? <span className="skeleton-kpi" aria-hidden="true" /> : active}</strong><small>Ready to sign in</small></article>
         <article className="metric-card"><div className="metric-top"><span>Deactivated accounts</span><span className="metric-icon amber"><UserX size={18} /></span></div><strong>{showMetricSkeleton ? <span className="skeleton-kpi" aria-hidden="true" /> : deactivated}</strong><small>Access temporarily paused</small></article>
         <article className="metric-card"><div className="metric-top"><span>First-time password change</span><span className="metric-icon blue"><KeyRound size={18} /></span></div><strong>{showMetricSkeleton ? <span className="skeleton-kpi" aria-hidden="true" /> : pending}</strong><small>Pending first sign-in setup</small></article>
       </section>
-      <section className="section-title-row"><div><h2>Staff directory</h2><p>Review and manage team accounts.</p></div><span className="table-count">{total} staff members</span></section>
+      <section className="section-title-row"><div><h2>Staff directory</h2><p>Review and manage team accounts.</p></div><span className="table-count">{directoryTotal} staff members</span></section>
       <DataTable
         columns={columns}
         rows={rows}
@@ -241,6 +287,9 @@ export default function AccountsPage() {
         initialQuery={searchParams.get('q') || ''}
         searchValue={searchText}
         onSearchChange={setSearchText}
+        searchInputRef={searchInputRef}
+        searchShortcut="Ctrl K"
+        getRowClassName={(row) => (row.accountStatus === 'DELETED' ? 'row-deleted' : '')}
         serverSide
         searchPlaceholder="Search name, username, or employee ID"
         filters={[
@@ -255,7 +304,10 @@ export default function AccountsPage() {
         totalElements={records.totalElements}
         sortKey={listOptions.sort}
         sortDirection={listOptions.direction}
-        onSort={(sort, direction) => setListOptions((current) => ({ ...current, sort, direction, page: 0 }))}
+        onSort={(sort, direction) => {
+          setUserSorted(true);
+          setListOptions((current) => ({ ...current, sort, direction, page: 0 }));
+        }}
         onPageChange={(page) => setListOptions((current) => ({ ...current, page }))}
       />
       {formMode && <Modal title={formMode === 'create' ? 'Create staff account' : `Edit ${selected.fullName}`} onClose={() => setFormMode('')}>

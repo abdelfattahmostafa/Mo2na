@@ -67,6 +67,9 @@ public class ForcedPasswordChangeFilter extends OncePerRequestFilter {
 
     private boolean isAllowedDuringForcedChange(HttpServletRequest request) {
         String path = request.getServletPath();
+        if (path == null || path.isEmpty()) {
+            path = request.getRequestURI();
+        }
         if (ALLOWED_PATHS.contains(path)) {
             return true;
         }

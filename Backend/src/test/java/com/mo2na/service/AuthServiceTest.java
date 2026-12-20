@@ -2,6 +2,8 @@ package com.mo2na.service;
 
 import com.mo2na.exceptions.ApiException;
 import com.mo2na.model.AccountStatus;
+import com.mo2na.model.AuditActionType;
+import com.mo2na.model.AuditModule;
 import com.mo2na.model.Role;
 import com.mo2na.model.User;
 import com.mo2na.payload.ChangePasswordRequest;
@@ -20,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -122,15 +125,16 @@ class AuthServiceTest {
         ApiException ex = assertThrows(ApiException.class,
                 () -> authService.login(new LoginRequest("manager.ops", "EMP-00002", "SecretPass123")));
 
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
-        assertEquals("ACCOUNT_INACTIVE", ex.getCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatus());
+        assertEquals("INVALID_CREDENTIALS", ex.getCode());
     }
 
     @Test
-    void changePasswordClearsMustChangeFlagUpdatesAuditAndRevokesTokens() {
+    void changePasswordClearsMustChangeFlagUpdatesAuditAndRotatesTokens() {
         User user = activeUser(Role.CASHIER, true);
-        when(userRepository.findById(10L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(user));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(refreshTokenService.issueToken(user)).thenReturn("rotated-refresh-token");
 
         ChangePasswordResponse response = authService.changePassword(
                 10L,
@@ -139,10 +143,112 @@ class AuthServiceTest {
 
         assertFalse(response.mustChangePassword());
         assertFalse(user.isMustChangePassword());
+        assertNotNull(response.accessToken());
+        assertEquals("rotated-refresh-token", response.refreshToken());
+        assertEquals("Bearer", response.tokenType());
         assertTrue(passwordEncoder.matches("NewStrongPass123", user.getPasswordHash()));
         assertNotNull(user.getUpdatedAt());
         assertEquals(10L, user.getUpdatedBy());
         verify(refreshTokenService).revokeAllForUser(10L);
+        verify(refreshTokenService).issueToken(user);
+        verify(auditLogService).record(
+                10L,
+                AuditModule.IDENTITY,
+                AuditActionType.PASSWORD_CHANGED,
+                "User",
+                "EMP-00002",
+                Map.of("mustChangePassword", true),
+                Map.of("mustChangePassword", false)
+        );
+    }
+
+    @Test
+    void voluntaryChangePasswordSucceedsForOwnerAndManagerWithoutForcingFlag() {
+        User owner = activeUser(Role.OWNER, false);
+        owner.setUserId(1L);
+        owner.setEmployeeId("EMP-00001");
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(owner));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(refreshTokenService.issueToken(owner)).thenReturn("owner-fresh-refresh");
+
+        ChangePasswordResponse ownerResponse = authService.changePassword(
+                1L,
+                new ChangePasswordRequest("SecretPass123", "OwnerNewPass123", "OwnerNewPass123")
+        );
+
+        assertFalse(ownerResponse.mustChangePassword());
+        assertFalse(owner.isMustChangePassword());
+        assertNotNull(ownerResponse.accessToken());
+        assertEquals("owner-fresh-refresh", ownerResponse.refreshToken());
+        assertTrue(passwordEncoder.matches("OwnerNewPass123", owner.getPasswordHash()));
+        verify(refreshTokenService).revokeAllForUser(1L);
+        verify(auditLogService).record(
+                1L,
+                AuditModule.IDENTITY,
+                AuditActionType.PASSWORD_CHANGED,
+                "User",
+                "EMP-00001",
+                Map.of("mustChangePassword", false),
+                Map.of("mustChangePassword", false)
+        );
+
+        User manager = activeUser(Role.MANAGER, false);
+        manager.setUserId(2L);
+        manager.setEmployeeId("MGR-00002");
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(manager));
+        when(refreshTokenService.issueToken(manager)).thenReturn("manager-fresh-refresh");
+
+        ChangePasswordResponse managerResponse = authService.changePassword(
+                2L,
+                new ChangePasswordRequest("SecretPass123", "ManagerNewPass123", "ManagerNewPass123")
+        );
+
+        assertFalse(managerResponse.mustChangePassword());
+        assertTrue(passwordEncoder.matches("ManagerNewPass123", manager.getPasswordHash()));
+        verify(auditLogService).record(
+                2L,
+                AuditModule.IDENTITY,
+                AuditActionType.PASSWORD_CHANGED,
+                "User",
+                "MGR-00002",
+                Map.of("mustChangePassword", false),
+                Map.of("mustChangePassword", false)
+        );
+    }
+
+    @Test
+    void changePasswordReturns400OnWrongCurrentPasswordAndPasswordReuse() {
+        User user = activeUser(Role.OWNER, false);
+        when(userRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ApiException wrongCurrent = assertThrows(ApiException.class, () -> authService.changePassword(
+                10L,
+                new ChangePasswordRequest("WrongCurrent1", "NewStrongPass123", "NewStrongPass123")
+        ));
+        assertEquals(HttpStatus.BAD_REQUEST, wrongCurrent.getStatus());
+        assertEquals("INVALID_CURRENT_PASSWORD", wrongCurrent.getCode());
+
+        ApiException reuse = assertThrows(ApiException.class, () -> authService.changePassword(
+                10L,
+                new ChangePasswordRequest("SecretPass123", "SecretPass123", "SecretPass123")
+        ));
+        assertEquals(HttpStatus.BAD_REQUEST, reuse.getStatus());
+        assertEquals("PASSWORD_REUSE", reuse.getCode());
+    }
+
+    @Test
+    void changePasswordRejectsInactiveAccounts() {
+        User user = activeUser(Role.MANAGER, false);
+        user.setAccountStatus(AccountStatus.DEACTIVATED);
+        when(userRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(user));
+
+        ApiException ex = assertThrows(ApiException.class, () -> authService.changePassword(
+                10L,
+                new ChangePasswordRequest("SecretPass123", "NewStrongPass123", "NewStrongPass123")
+        ));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        assertEquals("ACCOUNT_INACTIVE", ex.getCode());
     }
 
     @Test

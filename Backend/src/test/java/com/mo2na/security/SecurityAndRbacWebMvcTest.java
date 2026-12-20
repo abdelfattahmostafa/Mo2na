@@ -6,6 +6,8 @@ import com.mo2na.exceptions.GlobalExceptionHandler;
 import com.mo2na.model.AccountStatus;
 import com.mo2na.model.Role;
 import com.mo2na.model.User;
+import com.mo2na.payload.ChangePasswordRequest;
+import com.mo2na.payload.ChangePasswordResponse;
 import com.mo2na.repositories.UserRepository;
 import com.mo2na.service.AuthService;
 import com.mo2na.service.JwtService;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Instant;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -181,6 +185,80 @@ class SecurityAndRbacWebMvcTest {
 
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
+
+        when(authService.changePassword(eq(5L), any(ChangePasswordRequest.class)))
+                .thenReturn(new ChangePasswordResponse("Password changed successfully.", false, "new-access", "new-refresh", "Bearer", 900L));
+        mockMvc.perform(post("/api/auth/change-password")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "TempPassword1!",
+                                  "newPassword": "NewPassword123",
+                                  "confirmPassword": "NewPassword123"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.mustChangePassword").value(false));
+    }
+
+    @Test
+    void voluntaryPasswordChangeAllowedForAuthenticatedOwnerAndValidatesMinimumLength() throws Exception {
+        String token = mockUserAndIssueToken(1L, Role.OWNER, false);
+        when(authService.changePassword(eq(1L), any(ChangePasswordRequest.class)))
+                .thenReturn(new ChangePasswordResponse("Password changed successfully.", false, "owner-access", "owner-refresh", "Bearer", 900L));
+
+        mockMvc.perform(post("/api/auth/change-password")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "OwnerPass123",
+                                  "newPassword": "UpdatedPass123",
+                                  "confirmPassword": "UpdatedPass123"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.accessToken").value("owner-access"));
+
+        mockMvc.perform(post("/api/auth/change-password")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "OwnerPass123",
+                                  "newPassword": "short",
+                                  "confirmPassword": "short"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void voluntaryPasswordChangeAllowedForCashierAndStorekeeper() throws Exception {
+        for (Role role : new Role[]{Role.CASHIER, Role.STOREKEEPER}) {
+            long userId = role == Role.CASHIER ? 3L : 4L;
+            String token = mockUserAndIssueToken(userId, role, false);
+            when(authService.changePassword(eq(userId), any(ChangePasswordRequest.class)))
+                    .thenReturn(new ChangePasswordResponse("Password changed successfully.", false, "fresh-access", "fresh-refresh", "Bearer", 900L));
+
+            mockMvc.perform(post("/api/auth/change-password")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {
+                                      "currentPassword": "CurrentPass123",
+                                      "newPassword": "UpdatedPass123",
+                                      "confirmPassword": "UpdatedPass123"
+                                    }
+                                    """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success").value(true))
+                    .andExpect(jsonPath("$.data.mustChangePassword").value(false));
+        }
     }
 
     private String mockUserAndIssueToken(Long userId, Role role, boolean mustChangePassword) {

@@ -41,7 +41,7 @@ async function readPayload(response) {
   }
 }
 
-export async function request(path, { method = 'GET', body, signal, authenticated = true } = {}) {
+export async function request(path, { method = 'GET', body, signal, authenticated = true, suppressSessionExpired = false } = {}) {
   const session = authenticated ? getStoredSession() : null;
   const url = `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
   let response;
@@ -74,7 +74,7 @@ export async function request(path, { method = 'GET', body, signal, authenticate
       ? Object.entries(errorBody.details).map(([field, detail]) => `${field}: ${detail}`).join('; ')
       : '';
     const message = fieldMessages ? `${baseMessage} ${fieldMessages}` : baseMessage;
-    handleUnauthorized(code, session);
+    if (!suppressSessionExpired) handleUnauthorized(code, session);
     throw new ApiError(message, {
       code,
       details: errorBody.details || null,

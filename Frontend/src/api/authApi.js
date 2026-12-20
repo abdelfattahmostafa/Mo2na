@@ -22,6 +22,7 @@ export function changePassword({ currentPassword, newPassword, confirmPassword }
 export function logout(refreshToken) {
   return request('/auth/logout', {
     method: 'POST',
+    suppressSessionExpired: true,
     body: refreshToken ? { refreshToken } : {}
   });
 }
