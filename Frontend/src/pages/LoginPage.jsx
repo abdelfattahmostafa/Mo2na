@@ -266,9 +266,10 @@ export default function LoginPage() {
 
   return (
     <main className="login-screen">
+      <div className="login-theme-toggle"><ThemeToggle /></div>
       <div className="login-card">
         <section className="login-form-panel">
-          <div className="login-brand-row"><BrandMark animateOutline /><ThemeToggle /></div>
+          <div className="login-brand-row"><BrandMark animateOutline /></div>
           <div className="login-form-wrap">
             <div className="login-intro">
               <span className="eyebrow">STAFF WORKSPACE</span>
