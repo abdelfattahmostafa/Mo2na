@@ -4,13 +4,17 @@ import com.mo2na.exceptions.ApiException;
 import com.mo2na.model.AuditActionType;
 import com.mo2na.model.AuditLog;
 import com.mo2na.model.AuditModule;
+import com.mo2na.model.Role;
 import com.mo2na.model.User;
 import com.mo2na.payload.AuditLogListResponse;
 import com.mo2na.payload.AuditLogResponse;
 import com.mo2na.repositories.AuditLogRepository;
 import com.mo2na.repositories.UserRepository;
 import com.mo2na.security.CustomUserDetails;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -42,6 +46,7 @@ import java.util.stream.Collectors;
 public class AuditLogService {
 
     private static final int MAX_PAGE_SIZE = 100;
+    private static final String USER_ENTITY_NAME_LOWER = "user";
 
     private static final Set<String> SENSITIVE_KEYS = Set.of(
             "password",
@@ -182,10 +187,11 @@ public class AuditLogService {
             matchSystemActor = "system".contains(normalizedSearch);
         }
 
+        Role viewerRole = resolveAuthenticatedRole();
         Specification<AuditLog> spec = buildFilterSpecification(
                 performedByUserId, moduleName, actionType, affectedEntityName, affectedEntityId,
                 from, to, searchPattern, searchActionPattern, searchActorIds, matchSystemActor
-        );
+        ).and(visibleToRole(viewerRole));
         Sort sort = Sort.by(Sort.Order.desc("performedAt"), Sort.Order.desc("auditLogId"));
         Pageable pageable = PageRequest.of(page, size, sort);
 
@@ -206,10 +212,55 @@ public class AuditLogService {
 
     @Transactional(readOnly = true)
     public AuditLogResponse getAuditLogById(Long auditLogId) {
-        AuditLog log = auditLogRepository.findById(auditLogId)
+        Role viewerRole = resolveAuthenticatedRole();
+        Specification<AuditLog> spec = byAuditLogId(auditLogId).and(visibleToRole(viewerRole));
+        AuditLog log = auditLogRepository.findOne(spec)
                 .orElseThrow(() -> ApiException.notFound("AUDIT_LOG_NOT_FOUND", "Audit log record not found."));
         Map<Long, String> employeeIdsByUserId = resolveEmployeeIds(List.of(log));
         return toResponse(log, employeeIdsByUserId);
+    }
+
+    /**
+     * Shared read-visibility predicate enforced across all audit log read paths.
+     * <ul>
+     *   <li>{@link Role#OWNER} viewers see all audit records without restriction.</li>
+     *   <li>Non-owner viewers (e.g., {@link Role#MANAGER}) do not see records where an
+     *       {@link Role#OWNER} modified their own {@code User} account (matched dynamically
+     *       by {@code Role.OWNER} against either the owner's {@code employeeId} or numeric {@code userId}).</li>
+     * </ul>
+     */
+    public static Specification<AuditLog> visibleToRole(Role viewerRole) {
+        if (viewerRole == Role.OWNER) {
+            return (root, query, cb) -> cb.conjunction();
+        }
+        return (root, query, cb) -> {
+            Subquery<Long> ownerSelfSubquery = query.subquery(Long.class);
+            Root<User> ownerRoot = ownerSelfSubquery.from(User.class);
+            Expression<String> ownerUserIdText = cb.function(
+                    "concat", String.class, ownerRoot.get("userId"), cb.literal("")
+            );
+            Expression<String> normalizedEntityId = cb.trim(root.get("affectedEntityId"));
+
+            ownerSelfSubquery.select(ownerRoot.get("userId")).where(
+                    cb.equal(ownerRoot.get("userId"), root.get("performedBy")),
+                    cb.equal(ownerRoot.get("role"), Role.OWNER),
+                    cb.or(
+                            cb.equal(cb.lower(normalizedEntityId), cb.lower(ownerRoot.get("employeeId"))),
+                            cb.equal(normalizedEntityId, ownerUserIdText)
+                    )
+            );
+
+            Predicate isOwnerSelfUserEvent = cb.and(
+                    cb.isNotNull(root.get("performedBy")),
+                    cb.equal(cb.lower(cb.trim(root.get("affectedEntityName"))), USER_ENTITY_NAME_LOWER),
+                    cb.exists(ownerSelfSubquery)
+            );
+            return cb.not(isOwnerSelfUserEvent);
+        };
+    }
+
+    private static Specification<AuditLog> byAuditLogId(Long auditLogId) {
+        return (root, query, cb) -> cb.equal(root.get("auditLogId"), auditLogId);
     }
 
     private AuditLogResponse toResponse(AuditLog log, Map<Long, String> employeeIdsByUserId) {
@@ -330,6 +381,19 @@ public class AuditLogService {
             return principal.getUserId();
         }
         return null;
+    }
+
+    private static Role resolveAuthenticatedRole() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            return null;
+        }
+        if (authentication.getPrincipal() instanceof CustomUserDetails principal) {
+            return principal.getRole();
+        }
+        boolean hasOwnerAuthority = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_OWNER".equals(authority.getAuthority()));
+        return hasOwnerAuthority ? Role.OWNER : null;
     }
 
     private static Map<String, Object> sanitizeSnapshot(Map<String, Object> raw) {

@@ -186,8 +186,9 @@ class AuditLogServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void getAuditLogByIdReturns404WhenMissing() {
-        when(auditLogRepository.findById(999L)).thenReturn(Optional.empty());
+        when(auditLogRepository.findOne(any(Specification.class))).thenReturn(Optional.empty());
 
         ApiException ex = assertThrows(ApiException.class, () -> auditLogService.getAuditLogById(999L));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatus());
@@ -195,9 +196,10 @@ class AuditLogServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void getAuditLogByIdReturnsEntryWithEmployeeIdWhenFound() {
-        User actor = User.builder().userId(1L).employeeId("EMP-00001").build();
-        User target = User.builder().userId(23L).employeeId("CSH-00003").build();
+        User actor = User.builder().userId(1L).employeeId("EMP-00001").role(Role.OWNER).build();
+        User target = User.builder().userId(23L).employeeId("CSH-00003").role(Role.CASHIER).build();
         AuditLog entry = AuditLog.builder()
                 .auditLogId(55L)
                 .performedBy(1L)
@@ -207,7 +209,7 @@ class AuditLogServiceTest {
                 .affectedEntityId("23")
                 .performedAt(Instant.now())
                 .build();
-        when(auditLogRepository.findById(55L)).thenReturn(Optional.of(entry));
+        when(auditLogRepository.findOne(any(Specification.class))).thenReturn(Optional.of(entry));
         when(userRepository.findAllById(any())).thenReturn(List.of(actor, target));
 
         AuditLogResponse response = auditLogService.getAuditLogById(55L);
@@ -215,6 +217,7 @@ class AuditLogServiceTest {
         assertEquals("EMP-00001", response.performedBy());
         assertEquals("CSH-00003", response.affectedEntityId());
         assertEquals("USER_DEACTIVATED", response.actionType());
+        verify(auditLogRepository).findOne(any(Specification.class));
     }
 
     @Test
