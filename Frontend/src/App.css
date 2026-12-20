@@ -112,6 +112,8 @@
 .login-submit:active:not(:disabled) { border-color: #0b3725; background: #0e412d; box-shadow: 0 2px 5px #1049322e; }
 .login-submit:focus-visible { outline: 3px solid #2b9a6b; outline-offset: 2px; }
 .login-submit:disabled { opacity: 1; border-color: transparent; background: #4b7362; color: #f6faf8; box-shadow: none; }
+.login-forgot-note { margin: 14px 0 0; color: #7a8580; font-family: var(--font-login-sans); font-size: 12.5px; font-weight: 400; line-height: 1.45; text-align: center; }
+.login-forgot-note span { color: #4f5d55; font-weight: 500; }
 .login-legal { width: 100%; margin: 0; color: #9aa49e; font-family: var(--font-login-sans); font-size: 12px; font-weight: 400; letter-spacing: 0.01em; text-align: center; }
 .spinner { width: 15px; height: 15px; border: 2px solid #ffffff72; border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
 .spinner.small { display: inline-block; width: 15px; height: 15px; margin-right: 7px; border-color: #a4c5ad; border-top-color: var(--forest); vertical-align: -3px; }
@@ -428,6 +430,7 @@ tbody tr:hover { background: #fcfdfc; }
 :root[data-theme='dark'] .notification-heading > div strong,
 :root[data-theme='dark'] .notification-item strong { color: var(--ink); }
 :root[data-theme='dark'] .login-intro p,
+:root[data-theme='dark'] .login-forgot-note,
 :root[data-theme='dark'] .login-legal,
 :root[data-theme='dark'] .password-lede,
 :root[data-theme='dark'] .section-title-row p,
@@ -438,6 +441,7 @@ tbody tr:hover { background: #fcfdfc; }
 :root[data-theme='dark'] .notification-heading > div span,
 :root[data-theme='dark'] .notification-item small,
 :root[data-theme='dark'] .notification-empty { color: #a2afa6; }
+:root[data-theme='dark'] .login-forgot-note span { color: #c9d4cc; }
 :root[data-theme='dark'] .mono-text,
 :root[data-theme='dark'] .timestamp-cell,
 :root[data-theme='dark'] .timestamp-cell svg,

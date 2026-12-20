@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { ArrowBigUp, ArrowRight, ChevronDown, Clock3, Eye, EyeOff, KeyRound, UserRound, UsersRound } from 'lucide-react';
+import { ArrowBigUp, ArrowRight, ChevronDown, Clock3, Eye, EyeOff, IdCard, KeyRound, UserRound } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import BrandMark from '../components/BrandMark';
 import FormFeedback from '../components/FormFeedback';
@@ -295,7 +295,7 @@ export default function LoginPage() {
               </div>
               <label className="field-label" htmlFor="employeeId">Employee ID</label>
               <div className="input-wrap">
-                <UsersRound size={17} />
+                <IdCard size={17} />
                 <input
                   id="employeeId"
                   name="employeeId"
@@ -349,6 +349,7 @@ export default function LoginPage() {
                     ? <>Locked · {formatCountdown(lockoutSeconds)}</>
                     : <>Sign In <ArrowRight size={17} /></>}
               </button>
+              <p className="login-forgot-note">Forgot your password? <span>Contact your manager.</span></p>
             </form>
             {useMockApi && <div className="demo-drawer">
               <button className="demo-toggle" onClick={() => setShowDemos((value) => !value)} aria-expanded={showDemos}>
