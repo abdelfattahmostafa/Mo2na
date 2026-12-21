@@ -47,7 +47,8 @@ export async function listAuditLogs(filters = {}) {
   params.set('size', String(filters.size ?? 20));
   ['performedBy', 'moduleName', 'actionType', 'affectedEntityName', 'affectedEntityId', 'search'].forEach((key) => {
     if (filters[key] !== undefined && String(filters[key]).trim() !== '') {
-      params.set(key, String(filters[key]).trim());
+      const normalized = String(filters[key]).trim();
+      params.set(key, key === 'affectedEntityId' ? normalized.toUpperCase() : normalized);
     }
   });
   if (filters.from) params.set('from', toUtcBoundary(filters.from));

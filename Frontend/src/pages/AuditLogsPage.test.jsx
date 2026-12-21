@@ -110,10 +110,13 @@ test('renders inline readonly pill, compact integrated filter bar without empty 
   fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
   expect(document.activeElement).toBe(entityIdInput);
 
-  // Applying a filter queries the API and reveals Clear all
-  fireEvent.change(entityIdInput, { target: { value: 'MGR-00003' } });
+  // Applying a lowercase Entity ID filter displays uppercase, queries API uppercased, and normalizes on blur
+  fireEvent.change(entityIdInput, { target: { value: 'mgr-00003' } });
   await act(async () => {});
+  expect(entityIdInput.style.textTransform).toBe('uppercase');
   expect(mockListAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ affectedEntityId: 'MGR-00003' }));
+  fireEvent.blur(entityIdInput);
+  expect(entityIdInput).toHaveValue('MGR-00003');
   const clearBtn = screen.getByRole('button', { name: /Clear all/i });
   fireEvent.click(clearBtn);
   await act(async () => {});

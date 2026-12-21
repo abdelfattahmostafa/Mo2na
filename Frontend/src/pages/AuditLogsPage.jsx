@@ -180,11 +180,15 @@ export default function AuditLogsPage() {
     let active = true;
     setLoading(true);
     setError('');
+    const normalizedFilters = {
+      ...filters,
+      affectedEntityId: filters.affectedEntityId.trim().toUpperCase()
+    };
     const query = {
       page,
       size: 20,
       ...(urlQuery ? { search: urlQuery } : {}),
-      ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value))
+      ...Object.fromEntries(Object.entries(normalizedFilters).filter(([, value]) => value))
     };
     api.listAuditLogs(query).then((result) => {
       if (active) setRecords(result);
@@ -272,8 +276,18 @@ export default function AuditLogsPage() {
           <input
             ref={entityIdInputRef}
             aria-label="Entity ID"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            style={filters.affectedEntityId ? { textTransform: 'uppercase' } : undefined}
             value={filters.affectedEntityId}
             onChange={(event) => updateFilter('affectedEntityId', event.target.value)}
+            onBlur={() => setFilters((current) => {
+              const normalized = current.affectedEntityId.trim().toUpperCase();
+              return normalized === current.affectedEntityId
+                ? current
+                : { ...current, affectedEntityId: normalized };
+            })}
             placeholder="Search Entity ID"
           />
           <kbd className="table-search-kbd">Ctrl K</kbd>

@@ -340,7 +340,7 @@ public class AuditLogService {
                 predicates.add(cb.equal(root.get("affectedEntityName"), affectedEntityName.trim()));
             }
             if (hasText(affectedEntityId)) {
-                predicates.add(cb.equal(root.get("affectedEntityId"), affectedEntityId.trim()));
+                predicates.add(cb.equal(cb.upper(root.get("affectedEntityId")), affectedEntityId.trim().toUpperCase(Locale.ROOT)));
             }
             if (from != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("performedAt"), from));

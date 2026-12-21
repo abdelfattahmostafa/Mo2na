@@ -178,6 +178,16 @@ class AuditLogVisibilityIntegrationTest {
                 .collect(Collectors.toSet());
         assertEquals(Set.of(ownerOnManagerLog.getAuditLogId(), ownerOnNonUserLog.getAuditLogId()), filteredIds);
 
+        // Lowercase affectedEntityId filter matches uppercase stored Entity ID
+        AuditLogListResponse managerLowercaseEntityId = auditLogService.listAuditLogs(
+                0, 20, null, null, null, "User", manager.getEmployeeId().toLowerCase(), windowStart, windowEnd, null
+        );
+        assertEquals(2L, managerLowercaseEntityId.totalElements());
+        assertEquals(
+                Set.of(ownerOnManagerLog.getAuditLogId(), managerSelfLog.getAuditLogId()),
+                managerLowercaseEntityId.items().stream().map(AuditLogResponse::auditLogId).collect(Collectors.toSet())
+        );
+
         // Filtering directly for Owner self-account returns empty
         AuditLogListResponse managerDirectFilter = auditLogService.listAuditLogs(
                 0, 20, owner.getEmployeeId(), null, null, "User", owner.getEmployeeId(), windowStart, windowEnd, null
