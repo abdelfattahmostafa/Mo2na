@@ -1,12 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Bell, ClipboardList, LogOut, Menu, Users } from 'lucide-react';
+import { ClipboardList, LogOut, Menu, Users } from 'lucide-react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import BrandMark from '../components/BrandMark';
 import ThemeToggle from '../components/ThemeToggle';
 import UserProfileMenu from '../components/UserProfileMenu';
 import WorkspaceBreadcrumb from '../components/WorkspaceBreadcrumb';
 import { useAuth } from '../context/AuthContext';
-import { listNotifications, markAllNotificationsRead, markNotificationRead } from '../api';
 
 const WorkspaceShellContext = createContext(null);
 
@@ -52,14 +51,10 @@ export default function DashboardLayout() {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState([]);
-  const [notificationError, setNotificationError] = useState('');
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarPreference);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const canManage = privilegedRoles.includes(user?.role);
-  const unreadCount = notifications.filter((notification) => !notification.read).length;
   const currentSection = getBreadcrumbSection(location.pathname);
   const hasTableSearch = canManage && (
     location.pathname.startsWith('/accounts') || location.pathname.startsWith('/audit-logs')
@@ -89,7 +84,6 @@ export default function DashboardLayout() {
   useEffect(() => {
     setMobileNavOpen(false);
     setProfileOpen(false);
-    setNotificationsOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -116,43 +110,10 @@ export default function DashboardLayout() {
     return () => window.removeEventListener('keydown', handleShortcut);
   }, [toggleDesktopSidebar]);
 
-  useEffect(() => {
-    let active = true;
-    listNotifications()
-      .then((items) => {
-        if (active) setNotifications(items);
-      })
-      .catch((error) => {
-        if (active) setNotificationError(error.message);
-      });
-    return () => { active = false; };
-  }, []);
-
   async function signOut() {
     setProfileOpen(false);
     await logout();
     navigate('/login', { replace: true });
-  }
-
-  async function markRead(notificationId) {
-    try {
-      const updated = await markNotificationRead(notificationId);
-      setNotifications((current) => current.map((item) => (
-        item.notificationId === updated.notificationId ? updated : item
-      )));
-      setNotificationError('');
-    } catch (error) {
-      setNotificationError(error.message);
-    }
-  }
-
-  async function markAllRead() {
-    try {
-      setNotifications(await markAllNotificationsRead());
-      setNotificationError('');
-    } catch (error) {
-      setNotificationError(error.message);
-    }
   }
 
   const shellContext = useMemo(
@@ -185,54 +146,10 @@ export default function DashboardLayout() {
           </div>
           <div className="topbar-actions">
             <ThemeToggle />
-            <div className="notification-menu">
-              <button
-                className="icon-button notification-button"
-                type="button"
-                aria-label={`Notifications, ${unreadCount} unread`}
-                aria-expanded={notificationsOpen}
-                aria-controls="notification-panel"
-                onClick={() => {
-                  setProfileOpen(false);
-                  setNotificationsOpen((open) => !open);
-                }}
-              >
-                <Bell size={18} />
-                {unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
-              </button>
-              {notificationsOpen && (
-                <section className="notification-panel" id="notification-panel" aria-label="Notifications">
-                  <header className="notification-heading">
-                    <div><strong>Notifications</strong><span>{unreadCount} unread</span></div>
-                    <button className="text-button" type="button" onClick={markAllRead} disabled={unreadCount === 0}>Mark all read</button>
-                  </header>
-                  {notificationError && <p className="notification-error" role="alert">{notificationError}</p>}
-                  {!notificationError && notifications.length === 0 && <p className="notification-empty">You’re all caught up.</p>}
-                  <div className="notification-list">
-                    {notifications.map((notification) => (
-                      <button
-                        className={`notification-item ${notification.read ? 'read' : 'unread'}`}
-                        key={notification.notificationId}
-                        type="button"
-                        disabled={notification.read}
-                        aria-label={`${notification.read ? 'Read' : 'Mark as read'}: ${notification.title}`}
-                        onClick={() => markRead(notification.notificationId)}
-                      >
-                        <span className="notification-indicator" />
-                        <span><strong>{notification.title}</strong><small>{notification.message}</small></span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </div>
             <span className="topbar-divider" aria-hidden="true" />
             <UserProfileMenu
               open={profileOpen}
-              onOpenChange={(nextOpen) => {
-                if (nextOpen) setNotificationsOpen(false);
-                setProfileOpen(nextOpen);
-              }}
+              onOpenChange={setProfileOpen}
               hasCollapsibleSidebar
               hasTableSearch={hasTableSearch}
             />

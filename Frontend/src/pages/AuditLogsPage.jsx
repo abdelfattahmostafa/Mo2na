@@ -11,6 +11,27 @@ const actionTypes = [
   'PASSWORD_CHANGED', 'PASSWORD_RESET', 'USER_CREATED', 'USER_UPDATED',
   'USER_ACTIVATED', 'USER_DEACTIVATED', 'USER_REACTIVATED', 'USER_SOFT_DELETED'
 ];
+const quickDatePresets = [
+  { key: 'today', label: 'Today', daysBack: 0 },
+  { key: 'last7', label: 'Last 7 Days', daysBack: 6 },
+  { key: 'last30', label: 'Last 30 Days', daysBack: 29 }
+];
+
+function formatDateInputValue(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getQuickDateRange(daysBack) {
+  const end = new Date();
+  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - daysBack);
+  return {
+    from: formatDateInputValue(start),
+    to: formatDateInputValue(end)
+  };
+}
 const moduleLabels = { IDENTITY: 'Identity', STAFF: 'Staff' };
 const actionLabel = (value) => value.toLowerCase().split('_').map((part) => part[0].toUpperCase() + part.slice(1)).join(' ');
 const getActionTone = (actionType) => {
@@ -144,6 +165,10 @@ export default function AuditLogsPage() {
   const entityIdInputRef = useRef(null);
   const dateRangeInvalid = Boolean(filters.from && filters.to && filters.from > filters.to);
   const hasActiveFilters = Boolean(urlQuery || Object.values(filters).some(Boolean));
+  const activeQuickDateKey = quickDatePresets.find((preset) => {
+    const range = getQuickDateRange(preset.daysBack);
+    return filters.from === range.from && filters.to === range.to;
+  })?.key || '';
 
   useEffect(() => {
     setPage(0);
@@ -223,6 +248,16 @@ export default function AuditLogsPage() {
 
   function updateFilter(key, value) {
     setFilters((current) => ({ ...current, [key]: value }));
+    setPage(0);
+  }
+
+  function toggleQuickDate(preset) {
+    if (activeQuickDateKey === preset.key) {
+      setFilters((current) => ({ ...current, from: '', to: '' }));
+    } else {
+      const range = getQuickDateRange(preset.daysBack);
+      setFilters((current) => ({ ...current, from: range.from, to: range.to }));
+    }
     setPage(0);
   }
 
@@ -339,6 +374,22 @@ export default function AuditLogsPage() {
             <input type="date" aria-label="To" value={filters.to} onChange={(event) => updateFilter('to', event.target.value)} />
           </label>
         </div>
+        <div className="audit-date-presets" role="group" aria-label="Quick date ranges">
+          {quickDatePresets.map((preset) => {
+            const isActive = activeQuickDateKey === preset.key;
+            return (
+              <button
+                key={preset.key}
+                type="button"
+                className={`audit-date-chip${isActive ? ' is-active' : ''}`}
+                aria-pressed={isActive}
+                onClick={() => toggleQuickDate(preset)}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
         {hasActiveFilters && (
           <button className="text-button audit-clear-btn" type="button" onClick={clearAllFilters}>
             <X size={13} aria-hidden="true" /> Clear all
@@ -353,15 +404,7 @@ export default function AuditLogsPage() {
     <div className="page-stack audit-page">
       <div className="page-heading audit-heading">
         <div>
-          <div className="audit-title-row">
-            <h1>Audit Log</h1>
-            <span
-              className="audit-readonly-pill"
-              title="Records are generated automatically for successful staff and identity actions. Passwords and tokens are never recorded."
-            >
-              <Shield size={12} aria-hidden="true" /> Read only · Secrets excluded
-            </span>
-          </div>
+          <h1>Audit Log</h1>
           <p>Immutable history of identity and staff account changes.</p>
         </div>
         <div className="audit-heading-actions">

@@ -85,15 +85,16 @@ beforeEach(() => {
   });
 });
 
-test('renders inline readonly pill, compact integrated filter bar without empty strip, semantic actions, and de-cluttered cells', async () => {
+test('renders clean header without readonly badge, compact integrated filter bar without empty strip, semantic actions, and de-cluttered cells', async () => {
   const { container } = render(<AuditLogsPage />);
   await act(async () => {});
 
-  // Security pill sits next to title, NOT inside the top-right action button group
-  const titleRow = container.querySelector('.audit-title-row');
+  // Header shows title, subtitle, and action buttons without the removed readonly badge
   const actionsGroup = container.querySelector('.audit-heading-actions');
-  expect(within(titleRow).getByText('Read only · Secrets excluded')).toBeInTheDocument();
-  expect(within(actionsGroup).queryByText('Read only · Secrets excluded')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Audit Log' })).toBeInTheDocument();
+  expect(screen.getByText('Immutable history of identity and staff account changes.')).toBeInTheDocument();
+  expect(screen.queryByText(/Read only · Secrets excluded/i)).not.toBeInTheDocument();
+  expect(container.querySelector('.audit-readonly-pill')).not.toBeInTheDocument();
   expect(within(actionsGroup).getByRole('button', { name: /Refresh/i })).toBeInTheDocument();
   expect(within(actionsGroup).getByRole('button', { name: /Export CSV/i })).toBeInTheDocument();
 
@@ -147,4 +148,112 @@ test('renders inline readonly pill, compact integrated filter bar without empty 
   expect(within(dialog).getByText('Deleted')).toBeInTheDocument();
   expect(within(dialog).queryByText('ACTIVE')).not.toBeInTheDocument();
   expect(within(dialog).queryByText('DELETED')).not.toBeInTheDocument();
+});
+
+test('supports Quick Date Filter Chips with accurate ranges, toggle-off, bidirectional manual sync, page reset, and filter preservation', async () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date(2026, 11, 22, 14, 30, 0)); // Local 2026-12-22
+  try {
+    mockListAuditLogs.mockResolvedValue({
+      items: sampleLogs,
+      page: 0,
+      size: 20,
+      totalElements: 40,
+      totalPages: 2
+    });
+
+    render(<AuditLogsPage />);
+    await act(async () => {});
+
+    const todayBtn = screen.getByRole('button', { name: 'Today' });
+    const last7Btn = screen.getByRole('button', { name: 'Last 7 Days' });
+    const last30Btn = screen.getByRole('button', { name: 'Last 30 Days' });
+    const fromInput = screen.getByLabelText('From');
+    const toInput = screen.getByLabelText('To');
+    const moduleSelect = screen.getByLabelText('Module');
+
+    // Set another filter and navigate to page 2 first
+    fireEvent.change(moduleSelect, { target: { value: 'STAFF' } });
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await act(async () => {});
+    expect(mockListAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 1,
+      moduleName: 'STAFF'
+    }));
+
+    // Click "Today" -> populates 2026-12-22..2026-12-22, resets page to 0, preserves moduleName
+    fireEvent.click(todayBtn);
+    await act(async () => {});
+    expect(todayBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(last7Btn).toHaveAttribute('aria-pressed', 'false');
+    expect(fromInput).toHaveValue('2026-12-22');
+    expect(toInput).toHaveValue('2026-12-22');
+    expect(mockListAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 0,
+      moduleName: 'STAFF',
+      from: '2026-12-22',
+      to: '2026-12-22'
+    }));
+
+    // Click "Last 7 Days" -> 6 days back inclusive (2026-12-16..2026-12-22)
+    fireEvent.click(last7Btn);
+    await act(async () => {});
+    expect(last7Btn).toHaveAttribute('aria-pressed', 'true');
+    expect(todayBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(fromInput).toHaveValue('2026-12-16');
+    expect(toInput).toHaveValue('2026-12-22');
+    expect(mockListAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 0,
+      moduleName: 'STAFF',
+      from: '2026-12-16',
+      to: '2026-12-22'
+    }));
+
+    // Click "Last 30 Days" -> 29 days back inclusive (2026-11-23..2026-12-22)
+    fireEvent.click(last30Btn);
+    await act(async () => {});
+    expect(last30Btn).toHaveAttribute('aria-pressed', 'true');
+    expect(fromInput).toHaveValue('2026-11-23');
+    expect(toInput).toHaveValue('2026-12-22');
+    expect(mockListAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 0,
+      moduleName: 'STAFF',
+      from: '2026-11-23',
+      to: '2026-12-22'
+    }));
+
+    // Clicking active chip again toggles it off and clears date range while preserving moduleName
+    fireEvent.click(last30Btn);
+    await act(async () => {});
+    expect(last30Btn).toHaveAttribute('aria-pressed', 'false');
+    expect(fromInput).toHaveValue('');
+    expect(toInput).toHaveValue('');
+    const lastCallAfterToggleOff = mockListAuditLogs.mock.calls[mockListAuditLogs.mock.calls.length - 1][0];
+    expect(lastCallAfterToggleOff).toMatchObject({ page: 0, moduleName: 'STAFF' });
+    expect(lastCallAfterToggleOff.from).toBeUndefined();
+    expect(lastCallAfterToggleOff.to).toBeUndefined();
+
+    // Manually changing date inputs deactivates active chip highlight
+    fireEvent.click(todayBtn);
+    await act(async () => {});
+    expect(todayBtn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(fromInput, { target: { value: '2026-12-20' } });
+    await act(async () => {});
+    expect(todayBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(last7Btn).toHaveAttribute('aria-pressed', 'false');
+    expect(last30Btn).toHaveAttribute('aria-pressed', 'false');
+
+    // Clear all resets active chip and date inputs
+    fireEvent.click(last7Btn);
+    await act(async () => {});
+    expect(last7Btn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /Clear all/i }));
+    await act(async () => {});
+    expect(last7Btn).toHaveAttribute('aria-pressed', 'false');
+    expect(fromInput).toHaveValue('');
+    expect(toInput).toHaveValue('');
+  } finally {
+    jest.useRealTimers();
+  }
 });

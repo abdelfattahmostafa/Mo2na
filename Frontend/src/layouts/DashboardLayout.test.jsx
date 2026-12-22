@@ -93,9 +93,15 @@ test('toggles desktop sidebar via breadcrumb PanelLeft button and Ctrl+B/Cmd+B, 
   expect(localStorage.getItem('mouna.sidebar.v1')).toBe('true');
   expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
 
-  // Clicking a page icon in the collapsed icon rail still navigates directly and exposes tooltip text
+  // Clicking a page icon in the collapsed icon rail still navigates directly and exposes tooltip text (including Logout)
   const auditLink = screen.getByRole('link', { name: 'Audit Log' });
+  const sidebarLogoutBtn = container.querySelector('.sidebar .logout-link');
   expect(auditLink).toHaveAttribute('data-tooltip', 'Audit Log');
+  expect(auditLink).not.toHaveAttribute('title');
+  expect(sidebarLogoutBtn).toHaveAttribute('data-tooltip', 'Logout');
+  expect(sidebarLogoutBtn).toHaveAttribute('aria-label', 'Logout');
+  expect(sidebarLogoutBtn).not.toHaveAttribute('title');
+  expect(container.querySelector('.notification-button')).not.toBeInTheDocument();
   fireEvent.click(auditLink);
   expect(mockNavigate).toHaveBeenCalledWith('/audit-logs');
 

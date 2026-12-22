@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowBigUp, ArrowRight, ChevronDown, Clock3, Eye, EyeOff, IdCard, KeyRound, UserRound } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import BrandMark from '../components/BrandMark';
@@ -54,100 +54,251 @@ function saveStoredLockout(username, employeeId, remainingSeconds) {
 
 function HospitalityIllustration() {
   const uid = useId().replace(/:/g, '');
-  const lampGlowId = `mouna-lamp-glow-${uid}`;
+  const darkLightBeamId = `kitchen-dark-light-beam-${uid}`;
+  const darkLightRimGlowId = `kitchen-dark-light-rim-${uid}`;
+  const darkLightHaloId = `kitchen-dark-light-halo-${uid}`;
+  const darkLightShelfClipId = `kitchen-dark-light-shelf-clip-${uid}`;
+  const darkLightBlurId = `kitchen-dark-light-blur-${uid}`;
+  const darkLightShelfCatchId = `kitchen-dark-light-shelf-catch-${uid}`;
+  const darkLightBounceId = `kitchen-dark-light-bounce-${uid}`;
+  const cordFadeId = `kitchen-cord-fade-${uid}`;
+  const castShadowId = `kitchen-cast-shadow-${uid}`;
+  const potVolId = `kitchen-pot-vol-${uid}`;
+  const ceramicVolId = `kitchen-ceramic-vol-${uid}`;
+  const slabVolId = `kitchen-slab-vol-${uid}`;
+  const drawerRecessId = `kitchen-drawer-recess-${uid}`;
 
   return (
-    <svg className="hospitality-art" viewBox="0 0 540 310" role="img" aria-label="Illustration of a chef kitchen pass and pantry">
+    <svg className="hospitality-art" viewBox="0 0 480 318" role="img" aria-label="Illustration of a chef kitchen pass and pantry">
       <defs>
-        <linearGradient id={lampGlowId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#c28b39" stopOpacity="0.2" />
-          <stop offset="100%" stopColor="#c28b39" stopOpacity="0" />
+        {/* Dark Mode pendant lighting: feathered upper pools clipped strictly at solid shelf top (y=136) */}
+        <linearGradient id={darkLightBeamId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#efb962" stopOpacity="0.26" />
+          <stop offset="38%" stopColor="#df9e3f" stopOpacity="0.14" />
+          <stop offset="78%" stopColor="#d39234" stopOpacity="0.065" />
+          <stop offset="100%" stopColor="#c9882c" stopOpacity="0.03" />
+        </linearGradient>
+        <radialGradient id={darkLightRimGlowId} cx="50%" cy="35%" r="55%">
+          <stop offset="0%" stopColor="#f8cc77" stopOpacity="0.34" />
+          <stop offset="60%" stopColor="#e5a746" stopOpacity="0.12" />
+          <stop offset="100%" stopColor="#d99b38" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={darkLightHaloId} cx="50%" cy="22%" r="72%">
+          <stop offset="0%" stopColor="#edb65c" stopOpacity="0.24" />
+          <stop offset="60%" stopColor="#d99b38" stopOpacity="0.07" />
+          <stop offset="100%" stopColor="#d99b38" stopOpacity="0" />
+        </radialGradient>
+        <filter id={darkLightBlurId} x="-35%" y="-25%" width="170%" height="160%">
+          <feGaussianBlur stdDeviation="8" />
+        </filter>
+        <clipPath id={darkLightShelfClipId}>
+          <rect x="0" y="56" width="480" height="80" />
+        </clipPath>
+        <linearGradient id={darkLightShelfCatchId} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#f2c069" stopOpacity="0" />
+          <stop offset="28%" stopColor="#f2c069" stopOpacity="0.45" />
+          <stop offset="50%" stopColor="#f7cf82" stopOpacity="0.92" />
+          <stop offset="72%" stopColor="#f2c069" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#f2c069" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id={darkLightBounceId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#e5aa4e" stopOpacity="0.06" />
+          <stop offset="52%" stopColor="#d99b3e" stopOpacity="0.028" />
+          <stop offset="100%" stopColor="#d99b3e" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={cordFadeId} x1="0" y1="0" x2="0" y2="46" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="currentColor" stopOpacity="0" />
+          <stop offset="45%" stopColor="currentColor" stopOpacity="0.5" />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="1" />
+        </linearGradient>
+
+        {/* Soft directional ambient occlusion gradient */}
+        <linearGradient id={castShadowId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--art-shadow)" stopOpacity="1" />
+          <stop offset="42%" stopColor="var(--art-shadow)" stopOpacity="0.38" />
+          <stop offset="100%" stopColor="var(--art-shadow)" stopOpacity="0" />
+        </linearGradient>
+
+        {/* Subtle cylindrical volume & surface bevel gradients */}
+        <linearGradient id={potVolId} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="var(--art-pot-hi)" />
+          <stop offset="28%" stopColor="var(--art-pot-mid)" />
+          <stop offset="70%" stopColor="var(--art-pot-base)" />
+          <stop offset="100%" stopColor="var(--art-pot-lo)" />
+        </linearGradient>
+        <linearGradient id={ceramicVolId} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="var(--art-ceramic-hi)" />
+          <stop offset="32%" stopColor="var(--art-ceramic-mid)" />
+          <stop offset="74%" stopColor="var(--art-ceramic-base)" />
+          <stop offset="100%" stopColor="var(--art-ceramic-lo)" />
+        </linearGradient>
+        <linearGradient id={slabVolId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--art-slab-hi)" />
+          <stop offset="100%" stopColor="var(--art-slab-lo)" />
+        </linearGradient>
+        <linearGradient id={drawerRecessId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--art-drawer-hi)" />
+          <stop offset="100%" stopColor="var(--art-drawer-lo)" />
         </linearGradient>
       </defs>
 
-      {/* Warm pendant light cones (active in dark mode only) */}
-      <polygon className="art-lamp-cone" points="168,49 98,228 238,228" fill={`url(#${lampGlowId})`} />
-      <polygon className="art-lamp-cone" points="372,49 302,228 442,228" fill={`url(#${lampGlowId})`} />
+      {/* Layer 1: Physically grounded Dark Mode lighting (strictly occluded at shelf top y=136; Light Mode OFF) */}
+      <g className="art-layer-lighting" data-layer="lighting">
+        <g clipPath={`url(#${darkLightShelfClipId})`}>
+          <polygon
+            className="art-lamp-pool"
+            points="113,57 163,57 220,136 56,136"
+            fill={`url(#${darkLightBeamId})`}
+            filter={`url(#${darkLightBlurId})`}
+          />
+          <polygon
+            className="art-lamp-pool"
+            points="317,57 367,57 424,136 260,136"
+            fill={`url(#${darkLightBeamId})`}
+            filter={`url(#${darkLightBlurId})`}
+          />
+          <ellipse className="art-lamp-rim-glow" cx="138" cy="59" rx="28" ry="7" fill={`url(#${darkLightRimGlowId})`} />
+          <ellipse className="art-lamp-rim-glow" cx="342" cy="59" rx="28" ry="7" fill={`url(#${darkLightRimGlowId})`} />
+          <ellipse className="art-lamp-halo" cx="138" cy="67" rx="38" ry="20" fill={`url(#${darkLightHaloId})`} />
+          <ellipse className="art-lamp-halo" cx="342" cy="67" rx="38" ry="20" fill={`url(#${darkLightHaloId})`} />
+        </g>
+        {/* Gentle borderless ambient bounce below shelf warming the simmering pot, steam & center pass */}
+        <ellipse className="art-ambient-bounce" cx="240" cy="202" rx="176" ry="50" fill={`url(#${darkLightBounceId})`} />
+      </g>
 
-      {/* Pantry shelf & brackets */}
-      <path d="M98 134v16M442 134v16" className="art-line" />
-      <rect x="70" y="128" width="400" height="6" rx="3" className="art-shelf" />
+      {/* Layer 2: Midground wall shelf, pantry jars & suspended pendant lamps */}
+      <g className="art-layer-midground" data-layer="midground-shelf">
+        {/* Soft cast shadow beneath floating shelf & brackets */}
+        <rect x="28" y="142" width="424" height="14" rx="2" fill={`url(#${castShadowId})`} className="art-cast-shelf" />
+        <rect x="55" y="142" width="4" height="15" rx="1" fill={`url(#${castShadowId})`} className="art-cast-bracket" />
+        <rect x="427" y="142" width="4" height="15" rx="1" fill={`url(#${castShadowId})`} className="art-cast-bracket" />
 
-      {/* Left pantry jars & stacked bowls */}
-      <rect x="92" y="88" width="26" height="40" rx="5" className="art-surface" />
-      <rect x="95" y="83" width="20" height="5" rx="2" className="art-brass" />
-      <rect x="96" y="106" width="18" height="18" rx="3" className="art-leaf" />
+        {/* Pantry shelf & brackets (flush at y=136..142) */}
+        <path d="M54 142v16M426 142v16" className="art-line" />
+        <rect x="24" y="136" width="432" height="6" rx="3" fill={`url(#${slabVolId})`} className="art-shelf-vol" />
+        <path d="M28 137.2h424" className="art-bevel-highlight" />
+        <rect x="44" y="135.2" width="188" height="2" rx="1" fill={`url(#${darkLightShelfCatchId})`} className="art-shelf-catchlight" />
+        <rect x="248" y="135.2" width="188" height="2" rx="1" fill={`url(#${darkLightShelfCatchId})`} className="art-shelf-catchlight" />
 
-      <rect x="126" y="80" width="30" height="48" rx="5" className="art-surface" />
-      <rect x="130" y="75" width="22" height="5" rx="2" className="art-brass" />
-      <circle cx="141" cy="105" r="6" className="art-leaf" />
+        {/* Tight contact shadows under each pantry jar & bottle */}
+        <ellipse cx="61" cy="136" rx="13.5" ry="1.6" className="art-contact-shadow" />
+        <ellipse cx="97" cy="136" rx="15.5" ry="1.6" className="art-contact-shadow" />
+        <ellipse cx="136" cy="136" rx="9.5" ry="1.4" className="art-contact-shadow" />
+        <ellipse cx="337" cy="136" rx="11.5" ry="1.6" className="art-contact-shadow" />
+        <ellipse cx="372" cy="136" rx="14.5" ry="1.6" className="art-contact-shadow" />
+        <ellipse cx="406" cy="136" rx="12.5" ry="1.6" className="art-contact-shadow" />
 
-      <path d="M166 116q14 12 28 0Z" className="art-surface" />
-      <path d="M168 122q12 12 24 0Z" className="art-shelf" />
+        {/* Left pantry jars & stacked bowls (all resting flush on y=136) */}
+        <rect x="48" y="96" width="26" height="40" rx="5" fill={`url(#${ceramicVolId})`} className="art-surface-vol" />
+        <rect x="51" y="91" width="20" height="5" rx="2" className="art-brass" />
+        <rect x="52" y="114" width="18" height="16" rx="3" className="art-leaf" />
 
-      {/* Right pantry olive-oil bottle & grain canisters */}
-      <path d="M352 128v-24c0-7 6-9 7-16v-9h8v9c1 7 7 9 7 16v24Z" className="art-surface" />
-      <rect x="358" y="75" width="10" height="4" rx="1.5" className="art-brass" />
-      <circle cx="363" cy="109" r="5" className="art-brass-dot" />
+        <rect x="82" y="88" width="30" height="48" rx="5" fill={`url(#${ceramicVolId})`} className="art-surface-vol" />
+        <rect x="86" y="83" width="22" height="5" rx="2" className="art-brass" />
+        <circle cx="97" cy="112" r="6" className="art-leaf" />
 
-      <rect x="384" y="86" width="28" height="42" rx="5" className="art-surface" />
-      <rect x="388" y="81" width="20" height="5" rx="2" className="art-brass" />
-      <path d="M390 104h16M390 112h12" className="art-line" />
+        <rect x="128" y="133" width="16" height="3" rx="1" fill={`url(#${slabVolId})`} className="art-shelf-vol" />
+        <path d="M122 123q14 20 28 0Z" fill={`url(#${ceramicVolId})`} className="art-surface-vol" />
+        <path d="M125 117q11 12 22 0Z" fill={`url(#${slabVolId})`} className="art-shelf-vol" />
 
-      <rect x="420" y="94" width="24" height="34" rx="4" className="art-surface" />
-      <rect x="423" y="89" width="18" height="5" rx="2" className="art-brass" />
+        {/* Right pantry olive-oil bottle & grain canisters (all resting flush on y=136) */}
+        <path d="M326 136v-24c0-7 6-9 7-16v-9h8v9c1 7 7 9 7 16v24Z" fill={`url(#${ceramicVolId})`} className="art-surface-vol" />
+        <rect x="332" y="83" width="10" height="4" rx="1.5" className="art-brass" />
+        <circle cx="337" cy="117" r="4.5" className="art-brass-dot" />
 
-      {/* Suspended brass pendant lamps */}
-      <path d="M168 8v28.5M372 8v28.5" className="art-line" />
-      <circle cx="168" cy="50" r="5" className="art-lamp-bulb" />
-      <path d="M140 49c0-17 56-17 56 0Z" className="art-shelf" />
-      <path d="M140 49h56" className="art-lamp-rim" />
+        <rect x="358" y="94" width="28" height="42" rx="5" fill={`url(#${ceramicVolId})`} className="art-surface-vol" />
+        <rect x="362" y="89" width="20" height="5" rx="2" className="art-brass" />
+        <path d="M364 112h16M364 120h12" className="art-line" />
 
-      <circle cx="372" cy="50" r="5" className="art-lamp-bulb" />
-      <path d="M344 49c0-17 56-17 56 0Z" className="art-shelf" />
-      <path d="M344 49h56" className="art-lamp-rim" />
+        <rect x="394" y="102" width="24" height="34" rx="4" fill={`url(#${ceramicVolId})`} className="art-surface-vol" />
+        <rect x="397" y="97" width="18" height="5" rx="2" className="art-brass" />
 
-      {/* Gentle rising warm steam above chef's cloche */}
-      <path d="M252 172c-4-9 5-15 1-24" className="art-steam art-steam-1" />
-      <path d="M270 168c-4-9 5-15 1-24" className="art-steam-alt art-steam-2" />
-      <path d="M288 172c-4-9 5-15 1-24" className="art-steam art-steam-1" />
+        {/* Subtle warm top-edge specular catchlights on jar/bottle lids inside each light pool */}
+        <path d="M53 91h16M88 83h18M127 117h18M333 83h8M364 89h16M399 97h14" className="art-jar-catchlight" />
 
-      {/* Centerpiece chef cloche & service platter */}
-      <circle cx="270" cy="181" r="5.5" className="art-brass" />
-      <path d="M216 222c0-36 108-36 108 0Z" className="art-cloche" />
-      <path d="M204 223h132" className="art-ground" />
-      <rect x="212" y="223" width="116" height="5" rx="2.5" className="art-surface" />
+        {/* Suspended brass pendant lamps with top-fading cords */}
+        <g className="art-cord">
+          <path d="M138 0v45" stroke={`url(#${cordFadeId})`} />
+          <path d="M342 0v45" stroke={`url(#${cordFadeId})`} />
+        </g>
+        <circle cx="138" cy="58" r="5" className="art-lamp-bulb" />
+        <path d="M110 57c0-17 56-17 56 0Z" fill={`url(#${slabVolId})`} className="art-shelf-vol" />
+        <path d="M110 57h56" className="art-lamp-rim" />
 
-      {/* Fresh mortar & herb bowl on left of pass */}
-      <path d="M126 214c-5-13-17-14-13-3" className="art-leaf" />
-      <path d="M136 214c2-16 17-15 12-2" className="art-leaf" />
-      <path d="M131 214c-1-17-10-20-3-6" className="art-leaf" />
-      <rect x="122" y="225" width="20" height="3" rx="1" className="art-shelf" />
-      <path d="M108 214q24 24 48 0Z" className="art-surface" />
-      <rect x="166" y="218" width="26" height="10" rx="3" className="art-shelf" />
+        <circle cx="342" cy="58" r="5" className="art-lamp-bulb" />
+        <path d="M314 57c0-17 56-17 56 0Z" fill={`url(#${slabVolId})`} className="art-shelf-vol" />
+        <path d="M314 57h56" className="art-lamp-rim" />
+      </g>
 
-      {/* Stacked service plates & potted basil/olive on right of pass */}
-      <rect x="348" y="224" width="36" height="4" rx="2" className="art-surface" />
-      <rect x="351" y="220" width="30" height="4" rx="2" className="art-surface" />
+      {/* Layer 3: Foreground kitchen pass counter, simmering cookware & prep props */}
+      <g className="art-layer-foreground" data-layer="foreground-counter">
+        {/* Calm, living steam rising naturally from the open simmering pot */}
+        <path d="M222 184c-4-9 5-15 1-24" className="art-steam art-steam-1" />
+        <path d="M240 182c-4-10 5-16 1-26" className="art-steam-alt art-steam-2" />
+        <path d="M258 184c-4-9 5-15 1-24" className="art-steam art-steam-3" />
 
-      <circle cx="408" cy="196" r="9" className="art-leaf" />
-      <circle cx="422" cy="198" r="8" className="art-leaf" />
-      <circle cx="415" cy="188" r="8" className="art-leaf" />
-      <path d="M401 206l5 22h20l5-22Z" className="art-surface" />
+        {/* Kitchen pass counter slab & 3 recessed cabinet bays (flush on y=304) */}
+        <rect x="32" y="248" width="416" height="56" className="art-surface" />
+        <rect x="33" y="248" width="414" height="13" fill={`url(#${castShadowId})`} className="art-cast-counter" />
+        <path d="M171 248v56M309 248v56" className="art-line" />
 
-      {/* Kitchen pass counter slab & 3 paneled cabinet bays */}
-      <rect x="56" y="228" width="428" height="12" rx="5" className="art-shelf" />
-      <rect x="76" y="240" width="388" height="55" className="art-surface" />
-      <path d="M205 240v55M335 240v55" className="art-line" />
-      <rect x="92" y="250" width="97" height="35" rx="3" className="art-panel-inset" />
-      <rect x="222" y="250" width="96" height="35" rx="3" className="art-panel-inset" />
-      <rect x="351" y="250" width="97" height="35" rx="3" className="art-panel-inset" />
-      <circle cx="140.5" cy="267.5" r="3.5" className="art-brass-dot" />
-      <circle cx="270" cy="267.5" r="3.5" className="art-brass-dot" />
-      <circle cx="399.5" cy="267.5" r="3.5" className="art-brass-dot" />
+        {/* Recessed drawer faces with subtle top inner shadow & knob depth */}
+        <rect x="48" y="259" width="107" height="34" rx="3" fill={`url(#${drawerRecessId})`} className="art-drawer-recess" />
+        <rect x="186.5" y="259" width="107" height="34" rx="3" fill={`url(#${drawerRecessId})`} className="art-drawer-recess" />
+        <rect x="325" y="259" width="107" height="34" rx="3" fill={`url(#${drawerRecessId})`} className="art-drawer-recess" />
+        <path d="M50 260.4h103M188.5 260.4h103M327 260.4h103" className="art-drawer-inner-shadow" />
+        <path d="M50 292.1h103M188.5 292.1h103M327 292.1h103" className="art-drawer-catch" />
+        <circle cx="101.5" cy="277.7" r="3.6" className="art-knob-shadow" />
+        <circle cx="240" cy="277.7" r="3.6" className="art-knob-shadow" />
+        <circle cx="378.5" cy="277.7" r="3.6" className="art-knob-shadow" />
+        <circle cx="101.5" cy="276" r="3.5" className="art-brass-dot" />
+        <circle cx="240" cy="276" r="3.5" className="art-brass-dot" />
+        <circle cx="378.5" cy="276" r="3.5" className="art-brass-dot" />
 
-      {/* Ground baseline */}
-      <path d="M25 295h490" className="art-ground" />
+        {/* Countertop overhang slab with 1px top-edge bevel highlight */}
+        <rect x="12" y="236" width="456" height="12" rx="5" fill={`url(#${slabVolId})`} className="art-shelf-vol" />
+        <path d="M18 237.3h444" className="art-bevel-highlight" />
+
+        {/* Grounded countertop contact shadows beneath cookware & prep props */}
+        <ellipse cx="101" cy="236.2" rx="48" ry="2.2" className="art-contact-shadow" />
+        <ellipse cx="240" cy="236.2" rx="52" ry="2.4" className="art-contact-shadow" />
+        <ellipse cx="378" cy="236.2" rx="22" ry="2.1" className="art-contact-shadow" />
+
+        {/* Centerpiece open commercial simmering stockpot / rondeau (flush on counter y=236) */}
+        <path d="M190 203h-10c-5 0-5 12 0 12h10" className="art-pot-handle" />
+        <path d="M290 203h10c5 0 5 12 0 12h-10" className="art-pot-handle" />
+        <path d="M190 196h100v30q0 10-10 10h-80q-10 0-10-10Z" fill={`url(#${potVolId})`} className="art-pot-vol" />
+        <rect x="184" y="191" width="112" height="5" rx="2.5" fill={`url(#${ceramicVolId})`} className="art-surface-vol" />
+        <path d="M202 206v18" className="art-panel-inset" />
+        <circle cx="195" cy="209" r="1.8" className="art-brass-dot" />
+        <circle cx="285" cy="209" r="1.8" className="art-brass-dot" />
+
+        {/* Prep mixing bowl on slim wooden board on left of pass (flush on counter y=236) */}
+        <path d="M92 201c-5-10-14-11-11-2" className="art-leaf" />
+        <path d="M103 201c1-13 13-13 10-2" className="art-leaf" />
+        <path d="M98 201c-1-12-7-15-2-4" className="art-leaf" />
+        <rect x="54" y="231" width="94" height="5" rx="2.5" fill={`url(#${slabVolId})`} className="art-shelf-vol" />
+        <ellipse cx="101" cy="231.1" rx="17" ry="1.4" className="art-contact-shadow" />
+        <rect x="85" y="227" width="32" height="4" rx="1.5" fill={`url(#${ceramicVolId})`} className="art-surface-vol" />
+        <path d="M69 205h64c-1 16-11 22-16 22H85c-5 0-15-6-16-22Z" fill={`url(#${ceramicVolId})`} className="art-surface-vol" />
+        <rect x="65" y="201" width="72" height="4" rx="2" fill={`url(#${slabVolId})`} className="art-shelf-vol" />
+        <path d="M78 212c2 5 6 8 10 9" className="art-panel-inset" />
+
+        {/* Kitchen utensil crock with wooden spoon & spatula on right of pass (flush on counter y=236) */}
+        <path d="M371 196l-10-23" className="art-brass-stroke" />
+        <ellipse cx="358" cy="167" rx="6.5" ry="9" transform="rotate(-22 358 167)" className="art-brass" />
+        <path d="M385 196l7-22" className="art-pot-handle" />
+        <path d="M387 174h10l5-16c.5-2-1-3-3-3h-11c-2 0-3 1-3 3Z" className="art-leaf" />
+        <path d="M391 161l-1 8M395 161l-1 8" className="art-panel-inset" />
+        <path d="M358 201h40v30q0 5-5 5h-30q-5 0-5-5Z" fill={`url(#${ceramicVolId})`} className="art-surface-vol" />
+        <rect x="355" y="196" width="46" height="5" rx="2.5" fill={`url(#${slabVolId})`} className="art-shelf-vol" />
+        <path d="M365 219h26" className="art-panel-inset" />
+        <circle cx="378" cy="211" r="2.2" className="art-brass-dot" />
+
+        {/* Ground baseline & delicate cabinet base shadow */}
+        <rect x="32" y="304.5" width="416" height="4" fill={`url(#${castShadowId})`} className="art-cast-ground" />
+        <path d="M4 304h472" className="art-ground" />
+      </g>
     </svg>
   );
 }
@@ -166,11 +317,21 @@ export default function LoginPage() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(location.state?.sessionMessage || '');
-  const [busy, setBusy] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDemos, setShowDemos] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [lockoutSeconds, setLockoutSeconds] = useState(() => readStoredLockout()?.remaining || 0);
+  const submittingRef = useRef(false);
+  const usernameRef = useRef(null);
+  const employeeIdRef = useRef(null);
+  const passwordRef = useRef(null);
   const isLocked = lockoutSeconds > 0;
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      usernameRef.current?.focus();
+    }
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (lockoutSeconds <= 0) return undefined;
@@ -224,14 +385,15 @@ export default function LoginPage() {
 
   async function submit(event) {
     event.preventDefault();
-    if (isLocked) return;
+    if (submittingRef.current || isSubmitting || isLocked) return;
     const normalizedUsername = form.username.trim().toLowerCase();
     const normalizedEmployeeId = normalizeEmployeeId(form.employeeId);
     if (!normalizedUsername || !normalizedEmployeeId || !form.password) {
       setError('Enter your username, employee ID, and password to continue.');
       return;
     }
-    setBusy(true);
+    submittingRef.current = true;
+    setIsSubmitting(true);
     setError('');
     try {
       const authenticatedUser = await login({
@@ -253,8 +415,8 @@ export default function LoginPage() {
       } else {
         setError(requestError.message);
       }
-    } finally {
-      setBusy(false);
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   }
 
@@ -270,7 +432,7 @@ export default function LoginPage() {
       <div className="login-theme-toggle"><ThemeToggle /></div>
       <div className="login-card">
         <section className="login-form-panel">
-          <div className="login-brand-row"><BrandMark animateOutline /></div>
+          <div className="login-brand-row"><BrandMark /></div>
           <div className="login-form-wrap">
             <div className="login-intro">
               <span className="eyebrow">STAFF WORKSPACE</span>
@@ -279,34 +441,52 @@ export default function LoginPage() {
             </div>
             <form onSubmit={submit} noValidate>
               <label className="field-label" htmlFor="username">Username</label>
-              <div className="input-wrap">
+              <div className={`input-wrap${isSubmitting ? ' is-disabled' : ''}`}>
                 <UserRound size={17} />
                 <input
+                  ref={usernameRef}
                   id="username"
                   name="username"
                   autoComplete="username"
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
+                  enterKeyHint="next"
                   placeholder="e.g. ab001"
+                  disabled={isSubmitting}
                   value={form.username}
                   onChange={(event) => update('username', event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      employeeIdRef.current?.focus();
+                    }
+                  }}
                   onBlur={() => setForm((current) => ({ ...current, username: current.username.trim() }))}
                 />
               </div>
               <label className="field-label" htmlFor="employeeId">Employee ID</label>
-              <div className="input-wrap">
+              <div className={`input-wrap${isSubmitting ? ' is-disabled' : ''}`}>
                 <IdCard size={17} />
                 <input
+                  ref={employeeIdRef}
                   id="employeeId"
                   name="employeeId"
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}
+                  enterKeyHint="next"
                   placeholder="e.g. MGR-00000"
+                  disabled={isSubmitting}
                   style={form.employeeId ? { textTransform: 'uppercase' } : undefined}
                   value={form.employeeId}
                   onChange={(event) => update('employeeId', event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      passwordRef.current?.focus();
+                    }
+                  }}
                   onBlur={() => setForm((current) => ({ ...current, employeeId: normalizeEmployeeId(current.employeeId) }))}
                 />
               </div>
@@ -318,14 +498,17 @@ export default function LoginPage() {
                   </span>
                 )}
               </div>
-              <div className="input-wrap">
+              <div className={`input-wrap${isSubmitting ? ' is-disabled' : ''}`}>
                 <KeyRound size={17} />
                 <input
+                  ref={passwordRef}
                   id="password"
                   name="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
+                  enterKeyHint="go"
                   placeholder="Enter your password"
+                  disabled={isSubmitting}
                   value={form.password}
                   onChange={(event) => update('password', event.target.value)}
                   onKeyDown={checkCapsLock}
@@ -333,7 +516,15 @@ export default function LoginPage() {
                   onClick={checkCapsLock}
                   onBlur={() => setCapsLockOn(false)}
                 />
-                <button className="input-action" type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                <button
+                  className="input-action"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowPassword((value) => !value)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
               </div>
               {isLocked && (
                 <div className="login-lockout" role="alert">
@@ -345,9 +536,14 @@ export default function LoginPage() {
                 </div>
               )}
               <FormFeedback className="login-error">{error}</FormFeedback>
-              <button className="button button-primary login-submit" type="submit" disabled={busy || isLocked}>
-                {busy
-                  ? <><span className="spinner" /> Signing in…</>
+              <button
+                className={`button button-primary login-submit${isSubmitting ? ' is-submitting' : ''}`}
+                type="submit"
+                disabled={isSubmitting || isLocked}
+                aria-busy={isSubmitting}
+              >
+                {isSubmitting
+                  ? <><span className="spinner login-spinner" aria-hidden="true" /> Signing in...</>
                   : isLocked
                     ? <>Locked · {formatCountdown(lockoutSeconds)}</>
                     : <>Sign In <ArrowRight size={17} /></>}
@@ -361,7 +557,7 @@ export default function LoginPage() {
               {showDemos && <div className="demo-list">
                 <p>Choose an account to fill the sign-in form. Demo passwords are for local testing only.</p>
                 {demoAccounts.map((account) => (
-                  <button className="demo-account" key={account.username} onClick={() => selectDemoAccount(account)}>
+                  <button className="demo-account" key={account.username} type="button" disabled={isSubmitting} onClick={() => selectDemoAccount(account)}>
                     <span><strong>{roleNames[account.role]}</strong><small>{account.employeeId} · {account.username}</small></span>
                     <span className={`demo-state ${account.mustChangePassword ? 'pending' : ''}`}>{account.mustChangePassword ? 'First login' : 'Active'}</span>
                   </button>
@@ -373,12 +569,16 @@ export default function LoginPage() {
           <p className="login-legal">Authorized team members only · Mou'na Operations</p>
         </section>
         <aside className="login-visual">
-          <div className="visual-copy">
-            <span className="quote-mark">“</span>
-            <h2>Every ingredient has a story.<br></br>
-              Let’s make sure none of it goes to waste.</h2>
+          <div className="login-visual-inner">
+            <div className="visual-copy">
+              <span className="quote-mark">“</span>
+              <h2>Every ingredient has a story.<br />
+                Let’s make sure none of it <br />goes to&nbsp;waste.</h2>
+            </div>
+            <div className="visual-art-stage">
+              <HospitalityIllustration />
+            </div>
           </div>
-          <HospitalityIllustration />
         </aside>
       </div>
     </main>

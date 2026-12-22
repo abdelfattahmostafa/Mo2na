@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Search } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Search } from 'lucide-react';
 
 function renderSkeletonCell(column, rowIndex, colIndex) {
   if (column.key === 'fullName') {
@@ -44,8 +44,14 @@ export default function DataTable({
   searchInputRef,
   searchShortcut = '',
   toolbar = null,
+  toolbarLeadExtras = null,
+  toolbarExtras = null,
   getRowClassName,
-  serverSide = false
+  serverSide = false,
+  skeletonRows,
+  renderMobileCard = null,
+  renderMobileSkeleton = null,
+  mobileSkeletonCount = 4
 }) {
   const [localQuery, setLocalQuery] = useState(initialQuery);
   const query = searchValue ?? localQuery;
@@ -110,6 +116,8 @@ export default function DataTable({
   }
 
   const hasDefaultToolbar = showSearch || filters.length > 0;
+  const desktopSkeletonCount = skeletonRows ?? Math.min(Math.max(pageSize, 1), 6);
+  const hasMobileCards = typeof renderMobileCard === 'function';
 
   return (
     <div className="table-card">
@@ -125,6 +133,7 @@ export default function DataTable({
             {searchShortcut && <kbd className="table-search-kbd">{searchShortcut}</kbd>}
           </label>}
           <div className="table-filters">
+            {toolbarLeadExtras}
             {filters.map((filter) => (
               <label className="filter-select" key={filter.key}>
                 <span className="sr-only">{filter.label}</span>
@@ -137,17 +146,20 @@ export default function DataTable({
                 <ChevronDown size={14} />
               </label>
             ))}
+            {toolbarExtras}
           </div>
         </div>
       ))}
-      <div className="table-scroll">
+      <div className={`table-scroll${hasMobileCards ? ' has-mobile-cards' : ''}`}>
         <table>
           <thead><tr>{columns.map((column) => (
             <th key={column.key} className={column.className || ''}>
               {column.sortable === false ? column.label : (
                 <button className="sort-button" onClick={() => changeSort(column.key)} aria-label={`Sort by ${column.label}`}>
                   {column.label}
-                  {sortKey === column.key ? <span className="sort-arrow">{sortDirection === 'asc' ? '↑' : '↓'}</span> : <ChevronsUpDown size={13} className="sort-muted" />}
+                  {sortKey === column.key
+                    ? <span className={`sort-arrow${sortDirection === 'desc' ? ' is-desc' : ''}`} aria-hidden="true"><ArrowUp size={13} /></span>
+                    : <ChevronsUpDown size={13} className="sort-muted" aria-hidden="true" />}
                 </button>
               )}
             </th>
@@ -156,7 +168,7 @@ export default function DataTable({
             {loading && (
               <>
                 <tr className="sr-only"><td colSpan={columns.length}>Loading records…</td></tr>
-                {Array.from({ length: Math.min(Math.max(pageSize, 1), 6) }, (_, rowIndex) => (
+                {Array.from({ length: desktopSkeletonCount }, (_, rowIndex) => (
                   <tr className="skeleton-row" key={`skeleton-${rowIndex}`} aria-hidden="true">
                     {columns.map((column, colIndex) => (
                       <td key={column.key} className={column.cellClassName || ''}>
@@ -181,6 +193,23 @@ export default function DataTable({
           </tbody>
         </table>
       </div>
+      {hasMobileCards && (
+        <div className="mobile-card-list" aria-busy={loading}>
+          {loading && (
+            <>
+              <span className="sr-only">Loading records…</span>
+              {Array.from({ length: mobileSkeletonCount }, (_, index) => (
+                renderMobileSkeleton
+                  ? renderMobileSkeleton(index)
+                  : <div className="staff-card staff-card-skeleton" key={`mobile-skeleton-${index}`} aria-hidden="true" />
+              ))}
+            </>
+          )}
+          {!loading && error && <div className="mobile-card-state error-text">{error}</div>}
+          {!loading && !error && !visibleRows.length && <div className="mobile-card-state">{emptyMessage}</div>}
+          {!loading && !error && visibleRows.map((row, index) => renderMobileCard(row, index))}
+        </div>
+      )}
       <div className="table-pagination">
         <span>Showing <strong>{resultCount ? page * pageSize + 1 : 0}–{Math.min((page + 1) * pageSize, resultCount)}</strong> of <strong>{resultCount}</strong></span>
         <div className="pagination-controls">
