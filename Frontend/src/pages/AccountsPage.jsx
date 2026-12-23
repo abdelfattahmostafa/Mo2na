@@ -121,6 +121,8 @@ export default function AccountsPage() {
   const [toast, setToast] = useState('');
   const [copiedEmployeeRowId, setCopiedEmployeeRowId] = useState(null);
   const copyTimerRef = useRef(null);
+  const credentialsCopyTimerRef = useRef(null);
+  const passwordCopyTimerRef = useRef(null);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -165,6 +167,8 @@ export default function AccountsPage() {
   }, [toast]);
   useEffect(() => () => {
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    if (credentialsCopyTimerRef.current) window.clearTimeout(credentialsCopyTimerRef.current);
+    if (passwordCopyTimerRef.current) window.clearTimeout(passwordCopyTimerRef.current);
   }, []);
   useEffect(() => {
     function handleSearchShortcut(event) {
@@ -289,11 +293,36 @@ export default function AccountsPage() {
 
   async function copyCredentials() {
     const text = `Mou'na temporary credentials\nName: ${credentials.user.fullName}\nUsername: ${credentials.user.username}\nEmployee ID: ${credentials.user.employeeId}\nTemporary password: ${credentials.password}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCredentials({ ...credentials, copied: true });
-    } catch {
-      setCredentials({ ...credentials, copyError: 'Clipboard access was unavailable. Select and copy the credentials manually.' });
+    const copied = await copyTextWithFallback(text);
+    if (copied) {
+      setCredentials((current) => (current ? { ...current, copied: true, copyError: '' } : current));
+      setToast('Credentials copied');
+      if (credentialsCopyTimerRef.current) window.clearTimeout(credentialsCopyTimerRef.current);
+      credentialsCopyTimerRef.current = window.setTimeout(() => {
+        setCredentials((current) => (current ? { ...current, copied: false } : current));
+        credentialsCopyTimerRef.current = null;
+      }, 2000);
+    } else {
+      setCredentials((current) => (
+        current ? { ...current, copyError: 'Clipboard access was unavailable. Select and copy the credentials manually.' } : current
+      ));
+    }
+  }
+
+  async function copyTemporaryPassword() {
+    const copied = await copyTextWithFallback(credentials.password);
+    if (copied) {
+      setCredentials((current) => (current ? { ...current, passwordCopied: true, copyError: '' } : current));
+      setToast('Temporary password copied');
+      if (passwordCopyTimerRef.current) window.clearTimeout(passwordCopyTimerRef.current);
+      passwordCopyTimerRef.current = window.setTimeout(() => {
+        setCredentials((current) => (current ? { ...current, passwordCopied: false } : current));
+        passwordCopyTimerRef.current = null;
+      }, 1500);
+    } else {
+      setCredentials((current) => (
+        current ? { ...current, copyError: 'Clipboard access was unavailable. Select and copy the temporary password manually.' } : current
+      ));
     }
   }
 
@@ -508,6 +537,8 @@ export default function AccountsPage() {
         loading={loading}
         error={loadError}
         emptyMessage="No staff accounts match these filters."
+        emptyHint={hasActiveFilters ? 'Try adjusting your search or clearing the active filters.' : 'Create your first staff account to get started.'}
+        emptyAction={hasActiveFilters ? { label: 'Clear filters', onClick: resetFilters } : null}
         skeletonRows={5}
         mobileSkeletonCount={4}
         renderMobileCard={renderStaffMobileCard}
@@ -540,12 +571,29 @@ export default function AccountsPage() {
           <div><dt>Username</dt><dd>{credentials.user.username}</dd></div>
           <div><dt>Employee ID</dt><dd>{credentials.user.employeeId}</dd></div>
           <div><dt>Role</dt><dd>{roleLabels[credentials.user.role]}</dd></div>
-          <div className="credential-secret"><dt>Temporary password</dt><dd>{credentials.password}</dd></div>
+          <div className="credential-secret">
+            <dt>Temporary password</dt>
+            <dd className="credential-secret-value">
+              <span>{credentials.password}</span>
+              <button
+                type="button"
+                className={`employee-id-copy-btn credential-copy-btn${credentials.passwordCopied ? ' is-copied' : ''}`}
+                onClick={copyTemporaryPassword}
+                aria-label="Copy temporary password"
+                title={credentials.passwordCopied ? 'Copied!' : 'Copy temporary password'}
+              >
+                {credentials.passwordCopied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+              </button>
+            </dd>
+          </div>
         </dl>
         <FormFeedback type="info">{credentials.copyError}</FormFeedback>
         <div className="dialog-actions">
-          <button className="button button-secondary" onClick={() => setCredentials(null)}>Close</button>
-          <button className="button button-primary" onClick={copyCredentials}><Copy size={16} />{credentials.copied ? 'Copied' : 'Copy credentials'}</button>
+          <button className="button button-secondary" type="button" onClick={() => setCredentials(null)}>Close</button>
+          <button className="button button-primary" type="button" onClick={copyCredentials}>
+            {credentials.copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+            {credentials.copied ? 'Copied' : 'Copy all credentials'}
+          </button>
         </div>
       </Modal>}
       <ConfirmDialog

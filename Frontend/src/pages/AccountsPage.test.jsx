@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import AccountsPage from './AccountsPage';
 
 const mockListUsers = jest.fn();
+const mockCreateUser = jest.fn();
 let mockUser = { userId: 1, employeeId: 'EMP-00001', fullName: 'System Owner', role: 'OWNER' };
 
 jest.mock('react-router-dom', () => ({
@@ -19,7 +20,7 @@ jest.mock('../layouts/DashboardLayout', () => ({
 jest.mock('../api', () => ({
   useMockApi: false,
   listUsers: (...args) => mockListUsers(...args),
-  createUser: jest.fn(),
+  createUser: (...args) => mockCreateUser(...args),
   updateUser: jest.fn(),
   changeAccountStatus: jest.fn(),
   resetPassword: jest.fn(),
@@ -80,6 +81,7 @@ function mockServerListUsers(params = {}) {
 
 beforeEach(() => {
   mockListUsers.mockReset();
+  mockCreateUser.mockReset();
   mockUser = { userId: 1, employeeId: 'EMP-00001', fullName: 'System Owner', role: 'OWNER' };
 });
 
@@ -495,5 +497,71 @@ test('falls back to document.execCommand copy when clipboard API is unavailable 
       value: originalClipboard
     });
     document.execCommand = originalExecCommand;
+  }
+});
+
+test('supports inline temporary password copy, copy all credentials, and actionable Clear filters empty state', async () => {
+  const originalClipboard = navigator.clipboard;
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText }
+  });
+  try {
+    mockListUsers.mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 8,
+      totalElements: 0,
+      totalPages: 0,
+      summary: { active: 0, deactivated: 0, pending: 0, deleted: 0 }
+    });
+    mockCreateUser.mockResolvedValueOnce({
+      user: {
+        userId: 50,
+        employeeId: 'MGR-00050',
+        username: 'zk001',
+        fullName: 'Zeyad Khaled',
+        role: 'MANAGER',
+        accountStatus: 'ACTIVE',
+        mustChangePassword: true
+      },
+      temporaryPassword: 'Temp#Pass2026'
+    });
+
+    render(<AccountsPage />);
+    await act(async () => {});
+
+    // Apply a filter -> empty state shows actionable Clear filters button
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'ACTIVE' } });
+    await act(async () => {});
+    const clearButtons = screen.getAllByRole('button', { name: 'Clear filters' });
+    expect(clearButtons.length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(clearButtons[0]);
+    await act(async () => {});
+    expect(screen.getByLabelText('Status')).toHaveValue('');
+
+    // Create account -> Generated credentials modal exposes inline password copy and Copy all credentials
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Zeyad Khaled' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await act(async () => {});
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Temp#Pass2026');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Copy temporary password' }));
+    await act(async () => {});
+    expect(writeText).toHaveBeenCalledWith('Temp#Pass2026');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Copy all credentials' }));
+    await act(async () => {});
+    expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('Temporary password: Temp#Pass2026'));
+    expect(within(dialog).getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  } finally {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: originalClipboard
+    });
   }
 });

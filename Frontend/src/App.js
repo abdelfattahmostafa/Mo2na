@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react';
+import { LogOut, ShieldAlert } from 'lucide-react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -24,11 +25,17 @@ function AccessDeniedPage() {
   }, [user, navigate]);
   return (
     <div className="access-denied">
-      <div className="access-denied-symbol">403</div>
-      <span className="eyebrow">PERMISSION REQUIRED</span>
-      <h1>This workspace isn’t available yet</h1>
-      <p>Your {user?.role?.toLowerCase()} account does not have access to staff management or audit history. Ask an Owner or Manager for help.</p>
-      <button className="button button-primary" onClick={async () => { await logout(); navigate('/login'); }}>Sign out</button>
+      <section className="access-denied-card">
+        <div className="access-denied-symbol" aria-hidden="true">
+          <ShieldAlert size={22} />
+        </div>
+        <span className="eyebrow">PERMISSION REQUIRED · 403</span>
+        <h1>This workspace isn’t available yet</h1>
+        <p>Your {user?.role?.toLowerCase()} account does not have access to staff management or audit history. Ask an Owner or Manager for help.</p>
+        <button className="button button-primary" type="button" onClick={async () => { await logout(); navigate('/login'); }}>
+          <LogOut size={15} aria-hidden="true" /> Sign out
+        </button>
+      </section>
     </div>
   );
 }

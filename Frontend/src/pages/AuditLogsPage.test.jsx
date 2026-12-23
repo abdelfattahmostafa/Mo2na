@@ -257,3 +257,53 @@ test('supports Quick Date Filter Chips with accurate ranges, toggle-off, bidirec
     jest.useRealTimers();
   }
 });
+
+test('renders mobile Event Cards with skeletons and actionable Clear filters empty state', async () => {
+  let resolveLogs;
+  mockListAuditLogs.mockImplementationOnce(() => new Promise((resolve) => { resolveLogs = resolve; }));
+
+  const { container } = render(<AuditLogsPage />);
+  expect(container.querySelector('.table-scroll')).toHaveClass('has-mobile-cards');
+  expect(container.querySelectorAll('.mobile-card-list .audit-card-skeleton')).toHaveLength(4);
+
+  await act(async () => {
+    resolveLogs({
+      items: sampleLogs,
+      page: 0,
+      size: 20,
+      totalElements: sampleLogs.length,
+      totalPages: 1
+    });
+  });
+
+  const mobileCards = Array.from(container.querySelectorAll('.mobile-card-list .audit-card'));
+  expect(mobileCards).toHaveLength(4);
+  expect(within(mobileCards[0]).getByText('User Soft Deleted')).toBeInTheDocument();
+  expect(within(mobileCards[0]).getByText('Staff')).toBeInTheDocument();
+  expect(within(mobileCards[0]).getByText('MGR-00003')).toBeInTheDocument();
+  expect(within(mobileCards[3]).getByText('System')).toBeInTheDocument();
+
+  // Clicking View details inside a mobile card opens the Event details drawer
+  fireEvent.click(within(mobileCards[0]).getByRole('button', { name: /View details/i }));
+  await act(async () => {});
+  expect(screen.getByRole('dialog')).toHaveTextContent('Event details');
+  fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
+
+  // Filtered empty state renders actionable Clear filters button that resets active filters
+  mockListAuditLogs.mockResolvedValueOnce({
+    items: [],
+    page: 0,
+    size: 20,
+    totalElements: 0,
+    totalPages: 0
+  });
+  const entityIdInput = screen.getByLabelText('Entity ID');
+  fireEvent.change(entityIdInput, { target: { value: 'UNKNOWN-999' } });
+  await act(async () => {});
+
+  const clearButtons = screen.getAllByRole('button', { name: 'Clear filters' });
+  expect(clearButtons.length).toBeGreaterThanOrEqual(1);
+  fireEvent.click(clearButtons[0]);
+  await act(async () => {});
+  expect(entityIdInput).toHaveValue('');
+});

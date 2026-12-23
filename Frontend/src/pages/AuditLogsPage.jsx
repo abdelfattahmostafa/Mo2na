@@ -293,6 +293,77 @@ export default function AuditLogsPage() {
     setPage(0);
   }
 
+  function renderAuditMobileCard(row, index) {
+    return (
+      <article key={row.auditLogId ?? index} className="staff-card audit-card">
+        <div className="staff-card-header">
+          <span className={`action-name action-${getActionTone(row.actionType)}`}>
+            <i className="action-dot" aria-hidden="true" />
+            {actionLabel(row.actionType)}
+          </span>
+          <span className={`module-chip module-${row.moduleName.toLowerCase()}`}>
+            {moduleLabels[row.moduleName] || row.moduleName}
+          </span>
+        </div>
+        <dl className="staff-card-meta audit-card-meta">
+          <div>
+            <dt>Performed by</dt>
+            <dd>
+              {row.performedBy == null
+                ? <span className="system-badge"><Shield size={12} aria-hidden="true" />System</span>
+                : <span className="actor-cell">{resolveActorEmployeeId(actors, row.performedBy)}</span>}
+            </dd>
+          </div>
+          <div>
+            <dt>Entity</dt>
+            <dd className="audit-card-entity">
+              <span>{row.affectedEntityName}</span>
+              <span className="staff-card-dot" aria-hidden="true">·</span>
+              <span className="mono-text">{row.affectedEntityId}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Timestamp</dt>
+            <dd className="timestamp-cell">{formatDate(row.performedAt)}</dd>
+          </div>
+        </dl>
+        <div className="staff-card-footer audit-card-footer">
+          <button className="text-button detail-button" type="button" onClick={() => setSelectedId(row.auditLogId)}>
+            View details <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </article>
+    );
+  }
+
+  function renderAuditMobileSkeleton(index) {
+    return (
+      <div className="staff-card staff-card-skeleton audit-card-skeleton" key={`audit-mobile-skeleton-${index}`} aria-hidden="true">
+        <div className="staff-card-header">
+          <span className={`skeleton-bar ${index % 2 === 0 ? 'w-lg' : 'w-md'}`} />
+          <span className="skeleton-bar skeleton-pill" />
+        </div>
+        <div className="staff-card-meta audit-card-meta">
+          <div>
+            <span className="skeleton-bar skeleton-label" />
+            <span className="skeleton-bar w-sm" />
+          </div>
+          <div>
+            <span className="skeleton-bar skeleton-label" />
+            <span className="skeleton-bar w-md" />
+          </div>
+          <div>
+            <span className="skeleton-bar skeleton-label" />
+            <span className="skeleton-bar w-md" />
+          </div>
+        </div>
+        <div className="staff-card-footer audit-card-footer">
+          <span className="skeleton-bar skeleton-actions" />
+        </div>
+      </div>
+    );
+  }
+
   const columns = [
     { key: 'performedAt', label: 'Timestamp', sortable: false, render: (row) => <span className="timestamp-cell">{formatDate(row.performedAt)}</span> },
     { key: 'performedBy', label: 'Performed by', sortable: false, render: (row) => row.performedBy == null ? <span className="system-badge"><Shield size={12} aria-hidden="true" />System</span> : <span className="actor-cell">{resolveActorEmployeeId(actors, row.performedBy)}</span> },
@@ -436,6 +507,12 @@ export default function AuditLogsPage() {
         loading={loading}
         error={error}
         emptyMessage="No audit events match the selected filters."
+        emptyHint={hasActiveFilters ? 'Try broadening your date range or clearing active filters.' : 'Events will appear here as staff and identity actions occur.'}
+        emptyAction={hasActiveFilters ? { label: 'Clear filters', onClick: clearAllFilters } : null}
+        skeletonRows={5}
+        mobileSkeletonCount={4}
+        renderMobileCard={renderAuditMobileCard}
+        renderMobileSkeleton={renderAuditMobileSkeleton}
         page={page}
         pageSize={records.size}
         totalElements={records.totalElements}

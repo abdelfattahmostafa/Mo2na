@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Search } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Inbox, Search } from 'lucide-react';
 
 function renderSkeletonCell(column, rowIndex, colIndex) {
   if (column.key === 'fullName') {
@@ -32,6 +32,8 @@ export default function DataTable({
   loading = false,
   error = '',
   emptyMessage = 'No records found.',
+  emptyHint = '',
+  emptyAction = null,
   page: externalPage,
   pageSize = 8,
   totalElements,
@@ -118,6 +120,22 @@ export default function DataTable({
   const hasDefaultToolbar = showSearch || filters.length > 0;
   const desktopSkeletonCount = skeletonRows ?? Math.min(Math.max(pageSize, 1), 6);
   const hasMobileCards = typeof renderMobileCard === 'function';
+  const emptyStateContent = (
+    <div className="table-empty-state">
+      <span className="table-empty-icon" aria-hidden="true"><Inbox size={18} /></span>
+      <p className="table-empty-title">{emptyMessage}</p>
+      {emptyHint && <p className="table-empty-hint">{emptyHint}</p>}
+      {emptyAction && (
+        <button
+          type="button"
+          className="button button-secondary table-empty-action"
+          onClick={emptyAction.onClick}
+        >
+          {emptyAction.label}
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div className="table-card">
@@ -180,7 +198,7 @@ export default function DataTable({
               </>
             )}
             {!loading && error && <tr><td className="table-state error-text" colSpan={columns.length}>{error}</td></tr>}
-            {!loading && !error && !visibleRows.length && <tr><td className="table-state" colSpan={columns.length}>{emptyMessage}</td></tr>}
+            {!loading && !error && !visibleRows.length && <tr><td className="table-state" colSpan={columns.length}>{emptyStateContent}</td></tr>}
             {!loading && !error && visibleRows.map((row, index) => (
               <tr key={row.userId ?? row.auditLogId ?? row.id ?? index} className={getRowClassName ? getRowClassName(row) : undefined}>
                 {columns.map((column) => (
@@ -206,7 +224,7 @@ export default function DataTable({
             </>
           )}
           {!loading && error && <div className="mobile-card-state error-text">{error}</div>}
-          {!loading && !error && !visibleRows.length && <div className="mobile-card-state">{emptyMessage}</div>}
+          {!loading && !error && !visibleRows.length && <div className="mobile-card-state">{emptyStateContent}</div>}
           {!loading && !error && visibleRows.map((row, index) => renderMobileCard(row, index))}
         </div>
       )}
