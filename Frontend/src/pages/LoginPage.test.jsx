@@ -3,6 +3,12 @@ import LoginPage from './LoginPage';
 
 const mockNavigate = jest.fn();
 const mockLogin = jest.fn();
+let mockAuthState = {
+  login: mockLogin,
+  isAuthenticated: false,
+  user: null,
+  authLoading: false
+};
 
 jest.mock('react-router-dom', () => ({
   Navigate: () => null,
@@ -11,11 +17,7 @@ jest.mock('react-router-dom', () => ({
 }), { virtual: true });
 
 jest.mock('../context/AuthContext', () => ({
-  useAuth: () => ({
-    login: mockLogin,
-    isAuthenticated: false,
-    user: null
-  })
+  useAuth: () => mockAuthState
 }));
 
 jest.mock('../context/ThemeContext', () => ({
@@ -27,6 +29,12 @@ beforeEach(() => {
   sessionStorage.clear();
   mockNavigate.mockReset();
   mockLogin.mockReset();
+  mockAuthState = {
+    login: mockLogin,
+    isAuthenticated: false,
+    user: null,
+    authLoading: false
+  };
 });
 
 afterEach(() => {
@@ -258,4 +266,39 @@ test('prevents duplicate login requests, locks controls mid-request, and resets 
   expect(employeeIdInput).toBeEnabled();
   expect(passwordInput).toBeEnabled();
   expect(passwordToggle).toBeEnabled();
+});
+
+test('shows branded WorkspaceLoader on Login page while auth is loading or during a browser refresh', () => {
+  mockAuthState = {
+    login: mockLogin,
+    isAuthenticated: false,
+    user: null,
+    authLoading: true
+  };
+  const { unmount } = render(<LoginPage />);
+  expect(screen.getByRole('status', { name: 'Preparing your workspace…' })).toBeInTheDocument();
+  unmount();
+
+  mockAuthState = {
+    login: mockLogin,
+    isAuthenticated: false,
+    user: null,
+    authLoading: false
+  };
+  const originalGetEntriesByType = window.performance.getEntriesByType;
+  window.performance.getEntriesByType = jest.fn(() => [{ type: 'reload' }]);
+  try {
+    render(<LoginPage />);
+    expect(screen.getByRole('status', { name: 'Preparing your workspace…' })).toBeInTheDocument();
+
+    act(() => {
+      jest.advanceTimersByTime(350);
+    });
+
+    const usernameInput = screen.getByLabelText('Username');
+    expect(usernameInput).toBeInTheDocument();
+    expect(document.activeElement).toBe(usernameInput);
+  } finally {
+    window.performance.getEntriesByType = originalGetEntriesByType;
+  }
 });

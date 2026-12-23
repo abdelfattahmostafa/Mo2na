@@ -4,12 +4,21 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import BrandMark from '../components/BrandMark';
 import FormFeedback from '../components/FormFeedback';
 import ThemeToggle from '../components/ThemeToggle';
+import WorkspaceLoader from '../components/WorkspaceLoader';
 import { useAuth } from '../context/AuthContext';
 import { demoAccounts, useMockApi } from '../api';
 
 const roleNames = { OWNER: 'Owner', MANAGER: 'Manager', CASHIER: 'Cashier', STOREKEEPER: 'Storekeeper' };
 const DEFAULT_LOCKOUT_SECONDS = 300;
 const LOCKOUT_STORAGE_KEY = 'mouna.login.lockout.v1';
+const REFRESH_LOADER_MS = 350;
+let hasConsumedInitialReload = false;
+
+function isFreshPageReload() {
+  if (hasConsumedInitialReload || typeof window === 'undefined') return false;
+  const navEntry = window.performance?.getEntriesByType?.('navigation')?.[0];
+  return navEntry?.type === 'reload';
+}
 
 function formatCountdown(totalSeconds) {
   const safe = Math.max(0, Math.ceil(totalSeconds));
@@ -304,9 +313,10 @@ function HospitalityIllustration() {
 }
 
 export default function LoginPage() {
-  const { login, isAuthenticated, user } = useAuth();
+  const { login, isAuthenticated, user, authLoading } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [refreshLoading, setRefreshLoading] = useState(() => isFreshPageReload());
   const [form, setForm] = useState(() => {
     const stored = readStoredLockout();
     return {
@@ -328,10 +338,19 @@ export default function LoginPage() {
   const isLocked = lockoutSeconds > 0;
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!refreshLoading) return undefined;
+    hasConsumedInitialReload = true;
+    const timer = window.setTimeout(() => {
+      setRefreshLoading(false);
+    }, REFRESH_LOADER_MS);
+    return () => window.clearTimeout(timer);
+  }, [refreshLoading]);
+
+  useEffect(() => {
+    if (!isAuthenticated && !authLoading && !refreshLoading) {
       usernameRef.current?.focus();
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, authLoading, refreshLoading]);
 
   useEffect(() => {
     if (lockoutSeconds <= 0) return undefined;
@@ -346,6 +365,10 @@ export default function LoginPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [lockoutSeconds]);
+
+  if (authLoading || refreshLoading) {
+    return <WorkspaceLoader />;
+  }
 
   if (isAuthenticated) {
     return <Navigate to={user.mustChangePassword && user.role !== 'OWNER' ? '/change-password' : '/accounts'} replace />;

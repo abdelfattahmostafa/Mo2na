@@ -1229,7 +1229,7 @@ tbody tr:hover { background: #fcfdfc; }
   100% { transform: scaleX(1); opacity: 0; }
 }
 
-.workspace-loader { display: grid; min-height: 100vh; padding: 24px; place-items: center; background: radial-gradient(circle at 75% 18%, #165b3314 0, transparent 42%), var(--canvas); animation: loader-fade-in .22s ease-out .08s backwards; }
+.workspace-loader { display: grid; min-height: 100vh; padding: 24px; place-items: center; background: radial-gradient(circle at 75% 18%, #165b3314 0, transparent 42%), var(--canvas); }
 .workspace-loader-inner { display: grid; justify-items: center; gap: 16px; text-align: center; }
 .workspace-loader-brand { animation: loader-breathe 2.2s ease-in-out infinite; }
 .workspace-loader-brand .brand-layer { margin: -10px -28px -14px -28px; }
