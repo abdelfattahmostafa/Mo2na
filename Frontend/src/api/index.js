@@ -39,9 +39,12 @@ export function listUsers(params) {
   if (!useMockApi) return staffApi.listUsers(params);
   return mockApi.listUsers().then((users) => {
     const options = params || {};
+    const includeDeleted = Boolean(options.includeDeleted);
     const filtered = users.filter((user) => (
       (!options.role || user.role === options.role)
-      && (!options.status || user.accountStatus === options.status)
+      && (options.status
+        ? user.accountStatus === options.status
+        : (includeDeleted || user.accountStatus !== 'DELETED'))
       && (!options.search || `${user.fullName} ${user.username} ${user.employeeId}`.toLowerCase().includes(options.search.toLowerCase()))
     ));
     const sorted = [...filtered].sort((first, second) => {
@@ -63,7 +66,8 @@ export function listUsers(params) {
       summary: {
         active: users.filter((user) => user.accountStatus === 'ACTIVE').length,
         deactivated: users.filter((user) => user.accountStatus === 'DEACTIVATED').length,
-        pending: users.filter((user) => user.mustChangePassword && user.accountStatus !== 'DELETED').length
+        pending: users.filter((user) => user.mustChangePassword && user.accountStatus !== 'DELETED').length,
+        deleted: users.filter((user) => user.accountStatus === 'DELETED').length
       }
     };
   });

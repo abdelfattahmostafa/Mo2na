@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Clock, Copy, KeyRound, Pencil, Plus, RotateCcw, ShieldCheck, Trash2, Users, UserX, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import * as api from '../api';
@@ -109,7 +109,6 @@ export default function AccountsPage() {
   const [showDeleted, setShowDeleted] = useState(false);
   const [searchText, setSearchText] = useState(urlQuery);
   const debouncedSearch = useDebounce(searchText, 300);
-  const [deletedCount, setDeletedCount] = useState(0);
   const searchInputRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -123,34 +122,27 @@ export default function AccountsPage() {
   const [copiedEmployeeRowId, setCopiedEmployeeRowId] = useState(null);
   const copyTimerRef = useRef(null);
 
-  const excludeDeletedClientSide = !showDeleted && !listOptions.status;
-  const fetchPage = excludeDeletedClientSide ? 0 : listOptions.page;
-  const fetchSize = excludeDeletedClientSide ? 100 : listOptions.size;
-
   const loadUsers = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
       const result = await api.listUsers({
-        page: fetchPage,
-        size: fetchSize,
+        page: listOptions.page,
+        size: listOptions.size,
         search: listOptions.search,
         role: listOptions.role,
         status: listOptions.status,
+        includeDeleted: showDeleted,
         sort: listOptions.sort,
         direction: listOptions.direction
       });
       setRecords(result);
-      if (!listOptions.search && !listOptions.role && !listOptions.status && result.summary != null) {
-        const nonDeleted = Number(result.summary.active || 0) + Number(result.summary.deactivated || 0);
-        setDeletedCount(Math.max(0, Number(result.totalElements || 0) - nonDeleted));
-      }
     } catch (error) {
       setLoadError(error.message);
     } finally {
       setLoading(false);
     }
-  }, [fetchPage, fetchSize, listOptions.search, listOptions.role, listOptions.status, listOptions.sort, listOptions.direction]);
+  }, [listOptions.page, listOptions.size, listOptions.search, listOptions.role, listOptions.status, showDeleted, listOptions.sort, listOptions.direction]);
 
   useEffect(() => {
     setSearchText(urlQuery);
@@ -186,26 +178,9 @@ export default function AccountsPage() {
     return () => window.removeEventListener('keydown', handleSearchShortcut);
   }, []);
 
-  const filteredNonDeleted = useMemo(() => {
-    const items = records.items || [];
-    if (!excludeDeletedClientSide) return items;
-    return items.filter((row) => row.accountStatus !== 'DELETED');
-  }, [records.items, excludeDeletedClientSide]);
-
-  const rows = useMemo(() => {
-    if (!excludeDeletedClientSide) return filteredNonDeleted;
-    const start = listOptions.page * listOptions.size;
-    return filteredNonDeleted.slice(start, start + listOptions.size);
-  }, [filteredNonDeleted, excludeDeletedClientSide, listOptions.page, listOptions.size]);
-
-  const directoryTotal = useMemo(() => {
-    if (!excludeDeletedClientSide) return records.totalElements;
-    if (records.totalElements <= fetchSize) return filteredNonDeleted.length;
-    if (!listOptions.search && !listOptions.role && records.summary != null) {
-      return Number(records.summary.active || 0) + Number(records.summary.deactivated || 0);
-    }
-    return filteredNonDeleted.length;
-  }, [excludeDeletedClientSide, records.totalElements, records.summary, fetchSize, filteredNonDeleted.length, listOptions.search, listOptions.role]);
+  const rows = records.items || [];
+  const directoryTotal = records.totalElements;
+  const deletedCount = Number(records.summary?.deleted || 0);
 
   const hasActiveFilters = Boolean(
     searchText.trim() || listOptions.search || listOptions.role || listOptions.status || showDeleted
@@ -537,7 +512,7 @@ export default function AccountsPage() {
         mobileSkeletonCount={4}
         renderMobileCard={renderStaffMobileCard}
         renderMobileSkeleton={renderStaffMobileSkeleton}
-        page={excludeDeletedClientSide ? listOptions.page : records.page}
+        page={records.page}
         pageSize={listOptions.size}
         totalElements={directoryTotal}
         sortKey={listOptions.sort}

@@ -310,6 +310,21 @@ public class UserManagementService {
             String        sortBy,
             String        direction
     ) {
+        return listUsers(callerRole, page, size, search, roleFilter, statusFilter, false, sortBy, direction);
+    }
+
+    @Transactional(readOnly = true)
+    public UserListResponse listUsers(
+            Role          callerRole,
+            int           page,
+            int           size,
+            String        search,
+            Role          roleFilter,
+            AccountStatus statusFilter,
+            boolean       includeDeleted,
+            String        sortBy,
+            String        direction
+    ) {
         Set<Role> visibleRoles = resolveVisibleRoles(callerRole);
         validatePagination(page, size);
 
@@ -328,7 +343,7 @@ public class UserManagementService {
                 Sort.by(sortDirection, sortField).and(Sort.by(Sort.Direction.ASC, "userId"))
         );
 
-        Specification<User> spec = buildUserListSpecification(targetRoles, statusFilter, search);
+        Specification<User> spec = buildUserListSpecification(targetRoles, statusFilter, includeDeleted, search);
         Page<UserProfileResponse> resultPage = userRepository.findAll(spec, pageable)
                 .map(UserProfileResponse::from);
 
@@ -522,12 +537,13 @@ public class UserManagementService {
 
     private UserListSummary summarizeVisibleUsers(Set<Role> visibleRoles) {
         UserListSummary summary = userRepository.summarizeByRoles(visibleRoles);
-        return summary != null ? summary : new UserListSummary(0L, 0L, 0L);
+        return summary != null ? summary : new UserListSummary(0L, 0L, 0L, 0L);
     }
 
     private Specification<User> buildUserListSpecification(
             Set<Role>     targetRoles,
             AccountStatus statusFilter,
+            boolean       includeDeleted,
             String        search
     ) {
         return (root, query, cb) -> {
@@ -536,6 +552,8 @@ public class UserManagementService {
 
             if (statusFilter != null) {
                 predicates.add(cb.equal(root.get("accountStatus"), statusFilter));
+            } else if (!includeDeleted) {
+                predicates.add(cb.notEqual(root.get("accountStatus"), AccountStatus.DELETED));
             }
 
             if (search != null && !search.isBlank()) {

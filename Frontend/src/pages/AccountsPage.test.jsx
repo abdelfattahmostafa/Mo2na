@@ -59,23 +59,42 @@ const ownerItems = [
   }
 ];
 
+const nonDeletedOwnerItems = ownerItems.filter((item) => item.accountStatus !== 'DELETED');
+
+function mockServerListUsers(params = {}) {
+  const includeDeleted = Boolean(params.includeDeleted);
+  const filtered = ownerItems.filter((item) => (
+    params.status
+      ? item.accountStatus === params.status
+      : (includeDeleted || item.accountStatus !== 'DELETED')
+  ));
+  return Promise.resolve({
+    items: filtered,
+    page: params.page || 0,
+    size: params.size || 8,
+    totalElements: filtered.length,
+    totalPages: Math.max(1, Math.ceil(filtered.length / (params.size || 8))),
+    summary: { active: 1, deactivated: 1, pending: 1, deleted: 1 }
+  });
+}
+
 beforeEach(() => {
   mockListUsers.mockReset();
   mockUser = { userId: 1, employeeId: 'EMP-00001', fullName: 'System Owner', role: 'OWNER' };
 });
 
-test('renders uniform KPI cards, hides deleted accounts by default, supports Show deleted + Reset + tooltips + sort rotation', async () => {
-  mockListUsers.mockResolvedValue({
-    items: ownerItems,
-    page: 0,
-    size: 100,
-    totalElements: 3,
-    totalPages: 1,
-    summary: { active: 1, deactivated: 1, pending: 1 }
-  });
+test('renders uniform KPI cards, uses server-side includeDeleted filtering, supports Show deleted + Reset + tooltips + sort rotation', async () => {
+  mockListUsers.mockImplementation(mockServerListUsers);
 
   const { container } = render(<AccountsPage />);
   await act(async () => {});
+
+  // Requests server-side page size 8 with includeDeleted: false by default (no size=100 workaround)
+  expect(mockListUsers).toHaveBeenCalledWith(expect.objectContaining({
+    page: 0,
+    size: 8,
+    includeDeleted: false
+  }));
 
   // All 4 KPI cards share neutral styling (no metric-lead highlight); Total KPI = active + deactivated = 2
   const summarySection = screen.getByLabelText('Account summary');
@@ -127,9 +146,14 @@ test('renders uniform KPI cards, hides deleted accounts by default, supports Sho
   [editBtn, resetBtn, deactivateBtn, deleteBtn].forEach((btn) => expect(btn).not.toHaveAttribute('title'));
   expect(activeRow.querySelector('.row-actions-divider')).toBeInTheDocument();
 
-  // Toggle Show deleted ON -> includes Deleted Manager, shows 3 results, reveals Reset button
+  // Toggle Show deleted ON -> sends includeDeleted: true, includes Deleted Manager, shows 3 results, reveals Reset button
   fireEvent.click(showDeletedSwitch);
   await act(async () => {});
+  expect(mockListUsers).toHaveBeenLastCalledWith(expect.objectContaining({
+    page: 0,
+    size: 8,
+    includeDeleted: true
+  }));
   expect(showDeletedSwitch).toHaveAttribute('aria-checked', 'true');
   expect(screen.getByText('3 results')).toBeInTheDocument();
   const allRows = Array.from(container.querySelectorAll('tbody tr'));
@@ -169,14 +193,14 @@ test('renders uniform KPI cards, hides deleted accounts by default, supports Sho
   fireEvent.change(statusSelect, { target: { value: 'ACTIVE' } });
   await act(async () => {});
   expect(showDeletedSwitch).toHaveAttribute('aria-checked', 'false');
-  expect(mockListUsers).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'ACTIVE', page: 0 }));
+  expect(mockListUsers).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'ACTIVE', includeDeleted: false, page: 0 }));
 
   // Toggling Show deleted ON while Status is Active resets Status back to All so deleted rows appear
   fireEvent.click(showDeletedSwitch);
   await act(async () => {});
   expect(showDeletedSwitch).toHaveAttribute('aria-checked', 'true');
   expect(statusSelect).toHaveValue('');
-  expect(mockListUsers).toHaveBeenLastCalledWith(expect.objectContaining({ status: '', page: 0 }));
+  expect(mockListUsers).toHaveBeenLastCalledWith(expect.objectContaining({ status: '', includeDeleted: true, page: 0 }));
   expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();
 });
 
@@ -206,10 +230,10 @@ test('shows clean active/paused subtitle when 0 deleted accounts and preserves M
       }
     ],
     page: 0,
-    size: 100,
+    size: 8,
     totalElements: 2,
     totalPages: 1,
-    summary: { active: 2, deactivated: 0, pending: 0 }
+    summary: { active: 2, deactivated: 0, pending: 0, deleted: 0 }
   });
 
   const { container } = render(<AccountsPage />);
@@ -250,12 +274,12 @@ test('renders 5 desktop skeleton rows and 4 mobile skeleton cards while loading,
 
   await act(async () => {
     resolveFetch({
-      items: ownerItems,
+      items: nonDeletedOwnerItems,
       page: 0,
-      size: 100,
-      totalElements: 3,
+      size: 8,
+      totalElements: 2,
       totalPages: 1,
-      summary: { active: 1, deactivated: 1, pending: 1 }
+      summary: { active: 1, deactivated: 1, pending: 1, deleted: 1 }
     });
   });
 
@@ -295,7 +319,7 @@ test('renders 5 desktop skeleton rows and 4 mobile skeleton cards while loading,
     size: 8,
     totalElements: 3,
     totalPages: 1,
-    summary: { active: 1, deactivated: 1, pending: 1 }
+    summary: { active: 1, deactivated: 1, pending: 1, deleted: 1 }
   });
   fireEvent.click(screen.getByRole('switch', { name: 'Show deleted (1)' }));
   await act(async () => {});
@@ -321,13 +345,17 @@ test('debounces search input by 300ms without duplicate mount fetch and resets t
       mustChangePassword: false,
       createdAt: '2026-12-09T10:00:00Z'
     }));
-    mockListUsers.mockResolvedValue({
-      items: manyActive,
-      page: 0,
-      size: 100,
-      totalElements: 10,
-      totalPages: 1,
-      summary: { active: 10, deactivated: 0, pending: 0 }
+    mockListUsers.mockImplementation((params = {}) => {
+      const page = params.page || 0;
+      const size = params.size || 8;
+      return Promise.resolve({
+        items: manyActive.slice(page * size, (page + 1) * size),
+        page,
+        size,
+        totalElements: manyActive.length,
+        totalPages: Math.ceil(manyActive.length / size),
+        summary: { active: 10, deactivated: 0, pending: 0, deleted: 0 }
+      });
     });
 
     render(<AccountsPage />);
@@ -339,26 +367,19 @@ test('debounces search input by 300ms without duplicate mount fetch and resets t
     await act(async () => { jest.advanceTimersByTime(500); });
     expect(mockListUsers).toHaveBeenCalledTimes(1);
 
-    // Move to page 2 (index 1)
+    // Move to page 2 (index 1) via real server-side pagination
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await act(async () => {});
+    expect(mockListUsers).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, size: 8, includeDeleted: false }));
     expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
 
     // Toggling Show deleted resets pagination back to page 1
     fireEvent.click(screen.getByRole('switch', { name: 'Show deleted' }));
     await act(async () => {});
-    expect(mockListUsers).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0 }));
+    expect(mockListUsers).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0, size: 8, includeDeleted: true }));
     expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
 
     // Move to page 2 again in Show deleted mode and test 300ms search debounce + page 1 reset
-    mockListUsers.mockResolvedValue({
-      items: manyActive.slice(0, 8),
-      page: 1,
-      size: 8,
-      totalElements: 10,
-      totalPages: 2,
-      summary: { active: 10, deactivated: 0, pending: 0 }
-    });
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     await act(async () => {});
     const callsBeforeTyping = mockListUsers.mock.calls.length;
@@ -392,12 +413,12 @@ test('copies Employee ID via clipboard API with visual check feedback, toast, st
   });
   try {
     mockListUsers.mockResolvedValue({
-      items: ownerItems,
+      items: nonDeletedOwnerItems,
       page: 0,
       size: 8,
-      totalElements: 3,
+      totalElements: 2,
       totalPages: 1,
-      summary: { active: 1, deactivated: 1, pending: 1 }
+      summary: { active: 1, deactivated: 1, pending: 1, deleted: 1 }
     });
 
     const parentClickSpy = jest.fn();
@@ -447,12 +468,12 @@ test('falls back to document.execCommand copy when clipboard API is unavailable 
   document.execCommand = execCommand;
   try {
     mockListUsers.mockResolvedValue({
-      items: ownerItems,
+      items: nonDeletedOwnerItems,
       page: 0,
       size: 8,
-      totalElements: 3,
+      totalElements: 2,
       totalPages: 1,
-      summary: { active: 1, deactivated: 1, pending: 1 }
+      summary: { active: 1, deactivated: 1, pending: 1, deleted: 1 }
     });
 
     const { container } = render(<AccountsPage />);

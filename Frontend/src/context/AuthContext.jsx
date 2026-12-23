@@ -104,8 +104,27 @@ export function AuthProvider({ children }) {
         state: { sessionMessage: 'Your session expired. Please sign in again.' }
       });
     }
+    function syncRefreshedSession(event) {
+      const updated = event?.detail || readSession();
+      if (updated) setSession(updated);
+    }
+    function syncStorageSession(event) {
+      if (event.key !== SESSION_KEY) return;
+      const latest = readSession();
+      setSession(latest);
+      if (!latest) {
+        setAuthLoading(false);
+        navigate('/login', { replace: true });
+      }
+    }
     window.addEventListener('mouna:session-expired', expireSession);
-    return () => window.removeEventListener('mouna:session-expired', expireSession);
+    window.addEventListener('mouna:session-refreshed', syncRefreshedSession);
+    window.addEventListener('storage', syncStorageSession);
+    return () => {
+      window.removeEventListener('mouna:session-expired', expireSession);
+      window.removeEventListener('mouna:session-refreshed', syncRefreshedSession);
+      window.removeEventListener('storage', syncStorageSession);
+    };
   }, [navigate]);
 
   const login = useCallback(async (credentials) => {

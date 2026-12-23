@@ -74,6 +74,7 @@ public class UserManagementController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Role role,
             @RequestParam(required = false) AccountStatus accountStatus,
+            @RequestParam(defaultValue = "false") boolean includeDeleted,
             @RequestParam(defaultValue = "createdAt") String sort,
             @RequestParam(defaultValue = "desc") String direction
     ) {
@@ -85,6 +86,7 @@ public class UserManagementController {
                 search,
                 role,
                 accountStatus,
+                includeDeleted,
                 sort,
                 direction
         );

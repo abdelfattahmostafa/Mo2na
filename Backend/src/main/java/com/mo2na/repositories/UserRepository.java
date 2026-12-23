@@ -55,14 +55,15 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     long countByRole(Role role);
 
     /**
-     * Aggregates active, deactivated, and pending-password-change counts in one query
-     * for all accounts within the caller's visible role scope.
+     * Aggregates active, deactivated, pending-password-change, and soft-deleted counts
+     * in one query for all accounts within the caller's visible role scope.
      */
     @Query("""
             select new com.mo2na.payload.UserListSummary(
                 coalesce(sum(case when u.accountStatus = com.mo2na.model.AccountStatus.ACTIVE then 1L else 0L end), 0L),
                 coalesce(sum(case when u.accountStatus = com.mo2na.model.AccountStatus.DEACTIVATED then 1L else 0L end), 0L),
-                coalesce(sum(case when u.mustChangePassword = true and u.accountStatus <> com.mo2na.model.AccountStatus.DELETED then 1L else 0L end), 0L)
+                coalesce(sum(case when u.mustChangePassword = true and u.accountStatus <> com.mo2na.model.AccountStatus.DELETED then 1L else 0L end), 0L),
+                coalesce(sum(case when u.accountStatus = com.mo2na.model.AccountStatus.DELETED then 1L else 0L end), 0L)
             )
             from User u
             where u.role in :roles

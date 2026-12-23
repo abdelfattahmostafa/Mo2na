@@ -92,17 +92,27 @@ test('aborts /auth/me on pagehide/beforeunload without clearing the session', as
   expect(mockNavigate).not.toHaveBeenCalled();
 });
 
-test('clears saved session and redirects to /login when /auth/me returns 401 unauthorized', async () => {
+test('clears saved session and redirects to /login when /auth/me and /auth/refresh both return 401', async () => {
   localStorage.setItem(SESSION_KEY, JSON.stringify(savedSession));
-  global.fetch.mockResolvedValueOnce({
-    status: 401,
-    ok: false,
-    headers: { get: () => null },
-    text: async () => JSON.stringify({
-      success: false,
-      error: { code: 'UNAUTHORIZED', message: 'Authentication is required.' }
+  global.fetch
+    .mockResolvedValueOnce({
+      status: 401,
+      ok: false,
+      headers: { get: () => null },
+      text: async () => JSON.stringify({
+        success: false,
+        error: { code: 'UNAUTHORIZED', message: 'Authentication is required.' }
+      })
     })
-  });
+    .mockResolvedValueOnce({
+      status: 401,
+      ok: false,
+      headers: { get: () => null },
+      text: async () => JSON.stringify({
+        success: false,
+        error: { code: 'INVALID_TOKEN', message: 'Refresh token is expired or revoked.' }
+      })
+    });
 
   renderWithAuth();
 
@@ -118,4 +128,55 @@ test('clears saved session and redirects to /login when /auth/me returns 401 una
 
   expect(localStorage.getItem(SESSION_KEY)).toBeNull();
   expect(screen.getByTestId('auth')).toHaveTextContent('false');
+});
+
+test('silently refreshes session on startup 401 and keeps user authenticated with rotated tokens', async () => {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(savedSession));
+  global.fetch
+    .mockResolvedValueOnce({
+      status: 401,
+      ok: false,
+      headers: { get: () => null },
+      text: async () => JSON.stringify({
+        success: false,
+        error: { code: 'UNAUTHORIZED', message: 'Access token expired.' }
+      })
+    })
+    .mockResolvedValueOnce({
+      status: 200,
+      ok: true,
+      headers: { get: () => null },
+      text: async () => JSON.stringify({
+        success: true,
+        data: {
+          accessToken: 'refreshed-jwt-token',
+          refreshToken: 'rotated-refresh-token',
+          tokenType: 'Bearer',
+          expiresIn: 86400
+        }
+      })
+    })
+    .mockResolvedValueOnce({
+      status: 200,
+      ok: true,
+      headers: { get: () => null },
+      text: async () => JSON.stringify({
+        success: true,
+        data: savedSession.user
+      })
+    });
+
+  renderWithAuth();
+
+  await waitFor(() => {
+    expect(screen.getByTestId('loading')).toHaveTextContent('false');
+  });
+
+  expect(screen.getByTestId('auth')).toHaveTextContent('true');
+  expect(screen.getByTestId('emp')).toHaveTextContent('EMP-00001');
+  expect(mockNavigate).not.toHaveBeenCalled();
+  expect(JSON.parse(localStorage.getItem(SESSION_KEY))).toMatchObject({
+    accessToken: 'refreshed-jwt-token',
+    refreshToken: 'rotated-refresh-token'
+  });
 });

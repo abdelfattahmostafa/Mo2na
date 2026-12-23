@@ -32,18 +32,37 @@ class UserManagementIntegrationTest {
 
         User manager = persistUser("MGR-IT-" + suffix, "mgr." + suffix, "Integration Manager " + suffix,
                 Role.MANAGER, AccountStatus.ACTIVE, true);
+        User deletedManager = persistUser("MGR-DEL-" + suffix, "mgr.del." + suffix, "Deleted Manager " + suffix,
+                Role.MANAGER, AccountStatus.DELETED, false);
         User cashier = persistUser("CSH-IT-" + suffix, "csh." + suffix, "Integration Cashier " + suffix,
                 Role.CASHIER, AccountStatus.ACTIVE, false);
         User storekeeper = persistUser("STK-IT-" + suffix, "stk." + suffix, "Integration Storekeeper " + suffix,
                 Role.STOREKEEPER, AccountStatus.DEACTIVATED, true);
 
+        // Default (includeDeleted = false) excludes soft-deleted accounts on the server
         UserListResponse ownerResult = userManagementService.listUsers(
-                Role.OWNER, 0, 20, suffix, null, null, "createdAt", "desc"
+                Role.OWNER, 0, 20, suffix, null, null, false, "createdAt", "desc"
         );
         assertEquals(1, ownerResult.items().size());
         assertEquals(manager.getUserId(), ownerResult.items().get(0).userId());
         assertTrue(ownerResult.items().stream().allMatch(u -> u.role() == Role.MANAGER));
         assertTrue(ownerResult.summary().active() >= 1);
+        assertTrue(ownerResult.summary().deleted() >= 1);
+
+        // includeDeleted = true returns both active and soft-deleted managers
+        UserListResponse ownerWithDeleted = userManagementService.listUsers(
+                Role.OWNER, 0, 20, suffix, null, null, true, "employeeId", "asc"
+        );
+        assertEquals(2, ownerWithDeleted.items().size());
+        assertEquals(deletedManager.getUserId(), ownerWithDeleted.items().get(0).userId());
+        assertEquals(manager.getUserId(), ownerWithDeleted.items().get(1).userId());
+
+        // Explicit accountStatus = DELETED works even when includeDeleted = false
+        UserListResponse deletedOnly = userManagementService.listUsers(
+                Role.OWNER, 0, 20, suffix, null, AccountStatus.DELETED, false, "createdAt", "desc"
+        );
+        assertEquals(1, deletedOnly.items().size());
+        assertEquals(deletedManager.getUserId(), deletedOnly.items().get(0).userId());
 
         UserListResponse managerResult = userManagementService.listUsers(
                 Role.MANAGER, 0, 20, suffix, null, null, "employeeId", "asc"

@@ -16,6 +16,7 @@ export async function listUsers({
   search = '',
   role = '',
   status = '',
+  includeDeleted = false,
   sort = 'createdAt',
   direction = 'desc'
 } = {}) {
@@ -25,7 +26,13 @@ export async function listUsers({
   if (!Number.isInteger(Number(size)) || Number(size) < 1 || Number(size) > 100) {
     throw new Error('Page size must be between 1 and 100.');
   }
-  const params = new URLSearchParams({ page: String(page), size: String(size), sort, direction });
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+    includeDeleted: String(Boolean(includeDeleted)),
+    sort,
+    direction
+  });
   if (search.trim()) params.set('search', search.trim());
   if (role) params.set('role', role);
   if (status) params.set('accountStatus', status);

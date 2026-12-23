@@ -91,13 +91,14 @@ class UserManagementWebMvcTest {
                 .build();
 
         when(userRepository.summarizeByRoles(Set.of(Role.MANAGER)))
-                .thenReturn(new UserListSummary(1L, 0L, 1L));
+                .thenReturn(new UserListSummary(1L, 0L, 1L, 2L));
         when(userRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(manager)));
 
         mockMvc.perform(get("/api/users")
                         .param("page", "0")
                         .param("size", "8")
+                        .param("includeDeleted", "false")
                         .param("sort", "createdAt")
                         .param("direction", "desc")
                         .header("Authorization", "Bearer " + token))
@@ -109,7 +110,8 @@ class UserManagementWebMvcTest {
                 .andExpect(jsonPath("$.data.items[0].passwordHash").doesNotExist())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.summary.active").value(1))
-                .andExpect(jsonPath("$.data.summary.pending").value(1));
+                .andExpect(jsonPath("$.data.summary.pending").value(1))
+                .andExpect(jsonPath("$.data.summary.deleted").value(2));
     }
 
     @Test
@@ -142,11 +144,12 @@ class UserManagementWebMvcTest {
                 .build();
 
         when(userRepository.summarizeByRoles(Set.of(Role.CASHIER, Role.STOREKEEPER)))
-                .thenReturn(new UserListSummary(1L, 1L, 1L));
+                .thenReturn(new UserListSummary(1L, 1L, 1L, 0L));
         when(userRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(cashier, storekeeper)));
 
         mockMvc.perform(get("/api/users")
+                        .param("includeDeleted", "true")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(2))
@@ -154,7 +157,8 @@ class UserManagementWebMvcTest {
                 .andExpect(jsonPath("$.data.items[1].role").value("STOREKEEPER"))
                 .andExpect(jsonPath("$.data.summary.active").value(1))
                 .andExpect(jsonPath("$.data.summary.deactivated").value(1))
-                .andExpect(jsonPath("$.data.summary.pending").value(1));
+                .andExpect(jsonPath("$.data.summary.pending").value(1))
+                .andExpect(jsonPath("$.data.summary.deleted").value(0));
     }
 
     @Test

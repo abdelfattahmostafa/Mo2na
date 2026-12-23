@@ -65,7 +65,7 @@ class UserManagementServiceTest {
     @SuppressWarnings("unchecked")
     void ownerListsOnlyManagersWithSummaryAndStableSort() {
         User manager = sampleUser(2L, "MGR-00001", "omar.nabil", "Omar Nabil", Role.MANAGER, AccountStatus.ACTIVE, false);
-        UserListSummary expectedSummary = new UserListSummary(1L, 0L, 0L);
+        UserListSummary expectedSummary = new UserListSummary(1L, 0L, 0L, 0L);
 
         when(userRepository.summarizeByRoles(Set.of(Role.MANAGER))).thenReturn(expectedSummary);
         when(userRepository.findAll(any(Specification.class), any(Pageable.class)))
@@ -95,7 +95,7 @@ class UserManagementServiceTest {
     void managerListsCashiersAndStorekeepers() {
         User cashier = sampleUser(3L, "CSH-00001", "nour.adel", "Nour Adel", Role.CASHIER, AccountStatus.ACTIVE, true);
         User storekeeper = sampleUser(4L, "STK-00001", "youssef.samir", "Youssef Samir", Role.STOREKEEPER, AccountStatus.DEACTIVATED, false);
-        UserListSummary expectedSummary = new UserListSummary(1L, 1L, 1L);
+        UserListSummary expectedSummary = new UserListSummary(1L, 1L, 1L, 0L);
 
         when(userRepository.summarizeByRoles(Set.of(Role.CASHIER, Role.STOREKEEPER))).thenReturn(expectedSummary);
         when(userRepository.findAll(any(Specification.class), any(Pageable.class)))
@@ -114,7 +114,7 @@ class UserManagementServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void ownerFilteringByCashierRoleReturnsEmptyPageWithoutLeakingRecords() {
-        UserListSummary expectedSummary = new UserListSummary(2L, 1L, 0L);
+        UserListSummary expectedSummary = new UserListSummary(2L, 1L, 0L, 1L);
         when(userRepository.summarizeByRoles(Set.of(Role.MANAGER))).thenReturn(expectedSummary);
 
         UserListResponse response = userManagementService.listUsers(
@@ -168,6 +168,7 @@ class UserManagementServiceTest {
         assertEquals(0L, response.summary().active());
         assertEquals(0L, response.summary().deactivated());
         assertEquals(0L, response.summary().pending());
+        assertEquals(0L, response.summary().deleted());
         assertTrue(response.items().isEmpty());
     }
 

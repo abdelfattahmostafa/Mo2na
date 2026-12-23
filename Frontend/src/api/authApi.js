@@ -8,6 +8,14 @@ export async function login({ username, employeeId, password }) {
   });
 }
 
+export async function refresh(refreshToken) {
+  return request('/auth/refresh', {
+    method: 'POST',
+    authenticated: false,
+    body: { refreshToken }
+  });
+}
+
 export function getCurrentUser(options = {}) {
   return request('/auth/me', options);
 }
